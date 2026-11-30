@@ -38,7 +38,7 @@ const getOwned = async (bookingId, userId) => {
 
 export const createBusPaymentOrder = async ({ bookingId, userId }) => {
   if (process.env.AKBAR_BUS_PAYMENTS_ENABLED !== "true") fail("Bus payments are not enabled", 503);
-  if (!process.env.AKBAR_BUS_BROWSER_KEY || !process.env.RAZORPAY_WEBHOOK_SECRET) fail("Bus payment configuration is incomplete", 503);
+  if (!process.env.AKBAR_BUS_BROWSER_KEY) fail("Akbar bus browser key is not configured", 503);
   if (!Number.isSafeInteger(Number(process.env.AKBAR_BUS_FYEAR_ID)) || Number(process.env.AKBAR_BUS_FYEAR_ID) <= 0) fail("AKBAR_BUS_FYEAR_ID is not configured", 503);
   const booking = await getOwned(bookingId, userId);
   if (Date.now() - booking.createdAt.getTime() > 10 * 60 * 1000) fail("Bus itinerary has expired; search and select the bus again");
