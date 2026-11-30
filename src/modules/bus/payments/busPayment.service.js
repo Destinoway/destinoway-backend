@@ -99,15 +99,19 @@ const reconcileTicket = async (booking) => {
     const itinerary = await getAkbarBookedBusItinerary(booking);
     const onward = itinerary.busDomItineraryBus?.busDomItineraryOnward?.[0]?.busDomTrvItiResBusDetails;
     const passengers = itinerary.busDomItineraryPassengers ?? [];
-    const passenger = passengers[0];
-    if (passenger?.ticketNumber && onward?.bookingReferenceNo) {
-      booking.ticketNumber = String(passenger.ticketNumber);
-      booking.seatTickets = passengers
-        .filter((traveller) => traveller?.seatName && traveller.ticketNumber)
-        .map((traveller) => ({
-          seatName: traveller.seatName,
-          ticketNumber: String(traveller.ticketNumber),
-        }));
+    const seatKey = (name) => String(name ?? "").trim().toUpperCase();
+    const ticketsBySeat = new Map(
+      passengers
+        .filter((passenger) => seatKey(passenger?.seatName) && String(passenger.ticketNumber ?? "").trim())
+        .map((passenger) => [seatKey(passenger.seatName), String(passenger.ticketNumber).trim()]),
+    );
+    const seatTickets = booking.seatName.split(",").map((name) => {
+      const seatName = name.trim();
+      return { seatName, ticketNumber: ticketsBySeat.get(seatKey(seatName)) };
+    });
+    if (onward?.bookingReferenceNo && seatTickets.every(({ ticketNumber }) => ticketNumber)) {
+      booking.ticketNumber = seatTickets[0].ticketNumber;
+      booking.seatTickets = seatTickets;
       booking.bookingReferenceNo = String(onward.bookingReferenceNo);
       booking.supplierStatus = "confirmed";
       booking.lastError = null;
@@ -204,7 +208,7 @@ export const getBusPaymentStatus = async ({ bookingId, userId }) => state(await 
 
 export const reconcileBusPayment = async ({ bookingId, userId }) => {
   const booking = await getOwned(bookingId, userId);
-  if (booking.paymentStatus !== "captured" || !["pending_confirmation", "confirmed"].includes(booking.supplierStatus)) fail("Bus booking is not ready for ticket lookup");
+  if (booking.paymentStatus !== "captured" || !["pending_confirmation", "confirmed", "unknown"].includes(booking.supplierStatus)) fail("Bus booking is not ready for ticket lookup");
   if (booking.supplierStatus === "confirmed") return state(booking);
   return reconcileTicket(booking);
 };
