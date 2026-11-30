@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { asyncHandler } from "../../../middleware/asyncHandler.js";
 import { sendSuccess } from "../../../utils/response/ApiResponse.js";
 import {
+  cancelBusBooking,
   createBusPaymentOrder,
   getBusPaymentStatus,
   handleBusPaymentCapturedWebhook,
@@ -56,3 +57,12 @@ export const busRazorpayWebhookController = async (req, res) => {
     return res.status(500).json({ success: false, message: "Webhook processing failed" });
   }
 };
+
+export const cancelBusBookingController = asyncHandler(async (req, res) => {
+  const result = await cancelBusBooking({
+    bookingId: req.params.bookingId,
+    userId: req.user._id,
+    remarks: req.body?.remarks,
+  });
+  return sendSuccess(res, "Bus cancellation status", result);
+});

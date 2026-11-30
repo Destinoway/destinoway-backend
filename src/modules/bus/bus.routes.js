@@ -6,6 +6,7 @@ import cancellationPolicyRoutes from "./cancellationPolicy/cancellationPolicy.ro
 import amenitiesRoutes from "./amenities/amenities.routes.js";
 import seatLayoutRoutes from "./seatLayout/seatLayout.routes.js";
 import travelItineraryRoutes from "./travelItinerary/travelItinerary.routes.js";
+import busBookingRoutes from "./bookings/busBooking.routes.js";
 import busPaymentRoutes from "./payments/busPayment.routes.js";
 
 // Only mounts each bus sub-module. Routes are defined inside
@@ -20,5 +21,7 @@ router.use("/amenities", amenitiesRoutes);
 router.use("/seat-layout", seatLayoutRoutes);
 router.use("/travel-itinerary", travelItineraryRoutes);
 router.use("/payments", busPaymentRoutes);
+
+router.use("/bookings", busBookingRoutes);
 
 export default router;

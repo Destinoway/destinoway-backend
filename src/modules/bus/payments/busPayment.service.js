@@ -4,6 +4,8 @@ import BusBooking from "./busBooking.model.js";
 import { startAkbarBusPay } from "./adapters/akbar/startPay.api.js";
 import { getAkbarBookedBusItinerary } from "./adapters/akbar/getBusItinerary.api.js";
 
+import { buildAkbarBusCancellation, submitAkbarBusCancellation } from "./adapters/akbar/cancelBooking.api.js";
+
 const fail = (message, statusCode = 409) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -28,6 +30,8 @@ const state = (booking) => ({
   ticketNumber: booking.ticketNumber,
   bookingReferenceNo: booking.bookingReferenceNo,
   refundId: booking.refundId,
+  cancellationStatus: booking.cancellationStatus ?? null,
+  cancellationId: booking.cancellationId ?? null,
 });
 
 const getOwned = async (bookingId, userId) => {
@@ -92,9 +96,16 @@ const reconcileTicket = async (booking) => {
   try {
     const itinerary = await getAkbarBookedBusItinerary(booking);
     const onward = itinerary.busDomItineraryBus?.busDomItineraryOnward?.[0]?.busDomTrvItiResBusDetails;
-    const passenger = itinerary.busDomItineraryPassengers?.[0];
+    const passengers = itinerary.busDomItineraryPassengers ?? [];
+    const passenger = passengers[0];
     if (passenger?.ticketNumber && onward?.bookingReferenceNo) {
       booking.ticketNumber = String(passenger.ticketNumber);
+      booking.seatTickets = passengers
+        .filter((traveller) => traveller?.seatName && traveller.ticketNumber)
+        .map((traveller) => ({
+          seatName: traveller.seatName,
+          ticketNumber: String(traveller.ticketNumber),
+        }));
       booking.bookingReferenceNo = String(onward.bookingReferenceNo);
       booking.supplierStatus = "confirmed";
       booking.lastError = null;
@@ -194,4 +205,46 @@ export const reconcileBusPayment = async ({ bookingId, userId }) => {
   if (booking.paymentStatus !== "captured" || !["pending_confirmation", "confirmed"].includes(booking.supplierStatus)) fail("Bus booking is not ready for ticket lookup");
   if (booking.supplierStatus === "confirmed") return state(booking);
   return reconcileTicket(booking);
+};
+
+export const cancelBusBooking = async ({ bookingId, userId, remarks = "" }) => {
+  if (!/^[a-f0-9]{24}$/i.test(bookingId)) fail("Invalid bus booking ID", 400);
+  if (typeof remarks !== "string" || remarks.length > 500) fail("Invalid cancellation remarks", 400);
+
+  const booking = await getOwned(bookingId, userId);
+  if (booking.cancellationStatus) return state(booking);
+  if (booking.paymentStatus !== "captured" || booking.supplierStatus !== "confirmed") {
+    fail("Only confirmed bus bookings with captured payment can be cancelled");
+  }
+
+  const itinerary = await getAkbarBookedBusItinerary(booking);
+  const body = buildAkbarBusCancellation(booking, itinerary, remarks.trim());
+  const claimed = await BusBooking.findOneAndUpdate(
+    { _id: booking._id, userId, paymentStatus: "captured", supplierStatus: "confirmed", cancellationStatus: null },
+    { $set: { cancellationStatus: "processing" } },
+    { returnDocument: "after" },
+  );
+  if (!claimed) {
+    const latest = await getOwned(bookingId, userId);
+    if (latest.cancellationStatus) return state(latest);
+    fail("Bus booking is no longer eligible for cancellation");
+  }
+
+  try {
+    const response = await submitAkbarBusCancellation(body);
+    if ((response?.code !== 0 && response?.code !== "0") || !response.cancellationID) {
+      fail("Akbar did not return a cancellation confirmation reference", 502);
+    }
+    claimed.cancellationId = String(response.cancellationID);
+    claimed.cancellationStatus = "submitted";
+    await claimed.save();
+  } catch (error) {
+    // The supplier may have accepted the request before the response was lost.
+    await BusBooking.updateOne(
+      { _id: claimed._id, cancellationStatus: "processing" },
+      { $set: { cancellationStatus: "unknown" } },
+    );
+    throw error;
+  }
+  return state(claimed);
 };
