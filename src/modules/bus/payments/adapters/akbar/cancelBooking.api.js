@@ -13,12 +13,13 @@ export const buildAkbarBusCancellation = (booking, itinerary, remarks) => {
   const providerCode = onward?.providerCode ?? onward?.ProviderCode;
   const transactionId = Number(booking.supplierTransactionId);
   const fyearId = Number(itinerary.fYearID ?? itinerary.FYearID ?? itinerary.FyearID ?? process.env.AKBAR_BUS_FYEAR_ID);
-  const tui = itinerary.tui ?? itinerary.TUI;
+  const tui = [itinerary.tui, itinerary.TUI].find(
+    (value) => typeof value === "string" && value.trim(),
+  );
   const itineraryTransactionId = itinerary.transactionID ?? itinerary.TransactionID ?? itinerary.transactionId;
   const seats = booking.seatName.split(",").map(seatKey);
   const passengers = itinerary.busDomItineraryPassengers;
 
-  if (typeof tui !== "string" || !tui.trim()) missingDetails("missing itinerary TUI");
   if (!details || !providerCode) missingDetails("missing onward bus or provider");
   if (!positiveId(transactionId) || Number(itineraryTransactionId) !== transactionId) {
     missingDetails("supplier transaction ID does not match");
@@ -95,5 +96,9 @@ export const buildAkbarBusCancellation = (booking, itinerary, remarks) => {
 
 export const submitAkbarBusCancellation = (body) => akbarBusPost(
   "/api/bus/GetCancelBooking",
-  (session) => ({ ...body, ClientId: session.clientId }),
+  (session) => {
+    const tui = body.TUI ?? session.signatureTui;
+    if (typeof tui !== "string" || !tui.trim()) missingDetails("missing Akbar session TUI");
+    return { ...body, ClientId: session.clientId, TUI: tui };
+  },
 );
