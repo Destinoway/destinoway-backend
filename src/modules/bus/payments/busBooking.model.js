@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const busBookingSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  bookingRefNo: { type: String, unique: true, sparse: true },
   supplierTransactionId: { type: String, required: true, unique: true },
   tui: { type: String, required: true },
   busServiceId: { type: String, required: true },

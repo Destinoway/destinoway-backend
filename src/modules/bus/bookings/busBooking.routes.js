@@ -4,10 +4,12 @@ import { asyncHandler } from "../../../middleware/asyncHandler.js";
 import { sendSuccess } from "../../../utils/response/ApiResponse.js";
 import BusBooking from "../payments/busBooking.model.js";
 
-const summary = (booking) => {
+import { ensureBusBookingRefNo, busBookingIdFilter } from "./busBookingRefNo.js";
+
+const summary = async (booking) => {
   const seatNames = booking.seatName.split(",").map((seat) => seat.trim());
   return {
-    bookingId: String(booking._id),
+    bookingId: await ensureBusBookingRefNo(booking),
     bookedAt: booking.createdAt,
     journeyDate: booking.journeyDate,
     journey: booking.journey ?? null,
@@ -43,7 +45,7 @@ router.get("/", protectCustomer, asyncHandler(async (req, res) => {
   const filter = { userId: req.user._id };
   const [bookings, total] = await Promise.all([
     BusBooking.find(filter)
-      .select("createdAt journeyDate journey seatName customerAmount currency paymentStatus supplierStatus supplierBookStatus bookingReferenceNo supplierPnr ticketNumber cancellationStatus cancellationId")
+      .select("bookingRefNo createdAt journeyDate journey seatName customerAmount currency paymentStatus supplierStatus supplierBookStatus bookingReferenceNo supplierPnr ticketNumber cancellationStatus cancellationId")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -52,19 +54,17 @@ router.get("/", protectCustomer, asyncHandler(async (req, res) => {
   ]);
 
   return sendSuccess(res, "Bus bookings fetched", {
-    bookings: bookings.map(summary),
+    bookings: await Promise.all(bookings.map(summary)),
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   });
 }));
 
 router.get("/:bookingId", protectCustomer, asyncHandler(async (req, res) => {
   const { bookingId } = req.params;
-  if (!/^[a-f0-9]{24}$/i.test(bookingId)) fail(400, "Invalid bus booking ID");
-
-  const booking = await BusBooking.findOne({ _id: bookingId, userId: req.user._id }).lean();
+  const booking = await BusBooking.findOne({ ...busBookingIdFilter(bookingId), userId: req.user._id }).lean();
   if (!booking) fail(404, "Bus booking not found");
 
-  const details = summary(booking);
+  const details = await summary(booking);
   const passengers = Array.isArray(booking.passenger) ? booking.passenger : [booking.passenger];
   const ticketBySeat = new Map((booking.seatTickets ?? []).map((ticket) => [ticket.seatName, ticket.ticketNumber]));
 

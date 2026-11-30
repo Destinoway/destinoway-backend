@@ -6,6 +6,8 @@ import { getAkbarBookedBusItinerary } from "./adapters/akbar/getBusItinerary.api
 
 import { buildAkbarBusCancellation, submitAkbarBusCancellation } from "./adapters/akbar/cancelBooking.api.js";
 
+import { ensureBusBookingRefNo, busBookingIdFilter } from "../bookings/busBookingRefNo.js";
+
 const fail = (message, statusCode = 409) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -18,8 +20,8 @@ const gateway = () => {
 };
 
 const minorUnits = (amount) => Math.round(Number(amount) * 100);
-const state = (booking) => ({
-  bookingId: String(booking._id),
+const state = async (booking) => ({
+  bookingId: await ensureBusBookingRefNo(booking),
   busServiceId: booking.busServiceId,
   amount: booking.customerAmount,
   currency: booking.currency,
@@ -35,7 +37,7 @@ const state = (booking) => ({
 });
 
 const getOwned = async (bookingId, userId) => {
-  const booking = await BusBooking.findOne({ _id: bookingId, userId });
+  const booking = await BusBooking.findOne({ ...busBookingIdFilter(bookingId), userId });
   if (!booking) fail("Bus booking not found", 404);
   return booking;
 };
@@ -47,7 +49,7 @@ export const createBusPaymentOrder = async ({ bookingId, userId }) => {
   const booking = await getOwned(bookingId, userId);
   if (Date.now() - booking.createdAt.getTime() > 10 * 60 * 1000) fail("Bus itinerary has expired; search and select the bus again");
   if (booking.paymentStatus === "order_created" && booking.razorpayOrderId) {
-    return { ...state(booking), checkout: { keyId: process.env.RAZORPAY_KEY_ID, orderId: booking.razorpayOrderId, amount: minorUnits(booking.customerAmount), currency: "INR" } };
+    return { ...(await state(booking)), checkout: { keyId: process.env.RAZORPAY_KEY_ID, orderId: booking.razorpayOrderId, amount: minorUnits(booking.customerAmount), currency: "INR" } };
   }
   if (booking.paymentStatus !== "unpaid") fail("Bus payment order is already being processed");
 
@@ -68,7 +70,7 @@ export const createBusPaymentOrder = async ({ bookingId, userId }) => {
     claimed.razorpayOrderId = order.id;
     claimed.paymentStatus = "order_created";
     await claimed.save();
-    return { ...state(claimed), checkout: { keyId: process.env.RAZORPAY_KEY_ID, orderId: order.id, amount: order.amount, currency: order.currency } };
+    return { ...(await state(claimed)), checkout: { keyId: process.env.RAZORPAY_KEY_ID, orderId: order.id, amount: order.amount, currency: order.currency } };
   } catch (error) {
     // An order may exist remotely if persistence failed. Keep the lock in that
     // case, so a retry cannot create an untracked second order.
@@ -208,7 +210,6 @@ export const reconcileBusPayment = async ({ bookingId, userId }) => {
 };
 
 export const cancelBusBooking = async ({ bookingId, userId, remarks = "" }) => {
-  if (!/^[a-f0-9]{24}$/i.test(bookingId)) fail("Invalid bus booking ID", 400);
   if (typeof remarks !== "string" || remarks.length > 500) fail("Invalid cancellation remarks", 400);
 
   const booking = await getOwned(bookingId, userId);

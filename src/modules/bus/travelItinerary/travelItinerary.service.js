@@ -1,3 +1,4 @@
+import { ensureBusBookingRefNo } from "../bookings/busBookingRefNo.js";
 import { getAkbarBusSearch } from "../search/adapters/akbar/api/search.api.js";
 import { getCachedBusSearch } from "../search/searchCache.js";
 import { getAkbarSeatLayout } from "../seatLayout/adapters/akbar/api/seatLayout.api.js";
@@ -146,5 +147,5 @@ export const createBusTravelItineraryService = async ({ tui, busServiceId, seatN
     supplierNetAmount: netFare,
   });
 
-  return { ...result, bookingId: String(booking._id), amount: customerAmount, currency: "INR" };
+  return { ...result, bookingId: await ensureBusBookingRefNo(booking), amount: customerAmount, currency: "INR" };
 };
