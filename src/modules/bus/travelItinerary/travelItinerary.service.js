@@ -3,7 +3,7 @@ import { getCachedBusSearch } from "../search/searchCache.js";
 import { getAkbarSeatLayout } from "../seatLayout/adapters/akbar/api/seatLayout.api.js";
 import { createAkbarTravelItinerary } from "./adapters/akbar/api/travelItinerary.api.js";
 import { mapAkbarTravelItinerary } from "./adapters/akbar/mappers/travelItinerary.mapper.js";
-     import BusBooking from "../payments/busBooking.model.js";
+import BusBooking from "../payments/busBooking.model.js";
 
 const fail = (message, statusCode = 409) => {
   const error = new Error(message);
@@ -11,7 +11,7 @@ const fail = (message, statusCode = 409) => {
   throw error;
 };
 
-export const createBusTravelItineraryService = async ({ tui, busServiceId, seatName, buid, duid, passenger, contact, userId }) => {
+export const createBusTravelItineraryService = async ({ tui, busServiceId, seatNames, buid, duid, passengers, contact, userId }) => {
   const search = await getCachedBusSearch(tui) || await getAkbarBusSearch(tui);
   if (String(search.completed).toLowerCase() !== "true") fail("Bus search is not complete");
 
@@ -25,28 +25,39 @@ export const createBusTravelItineraryService = async ({ tui, busServiceId, seatN
   if (!/^\d{4}-\d{2}-\d{2}$/.test(journeyDate)) fail("Supplier did not return a journey date", 502);
 
   const layout = await getAkbarSeatLayout({ tui, busServiceId, journeyDate, providerCode: bus.provider });
-  const seat = layout.seats.find((item) => item.seatName === seatName);
-  if (!seat?.isAvailable) fail("Selected seat is no longer available");
+  const seats = seatNames.map((name) => layout.seats.find((item) => item.seatName === name));
+  if (seats.some((seat) => !seat?.isAvailable)) fail("A selected seat is no longer available");
+  const multiplePassengers = passengers.length > 1;
+  const seatName = seatNames.join(",");
 
   const pickPoint = layout.pickPoints?.find((item) => String(item.buid) === String(buid));
   const dropPoint = layout.dropPoints?.find((item) => String(item.duid) === String(duid));
   if (!pickPoint || !dropPoint) fail("Selected boarding or dropping point is unavailable");
 
-  const netFare = Number(seat.fare?.netFare);
-  const grossFare = Number(seat.fare?.grossFare);
-  if (!Number.isFinite(netFare) || netFare <= 0 || !Number.isFinite(grossFare) || grossFare <= 0) {
-    fail("Supplier did not return a valid seat fare", 502);
-  }
-  const customerAmount = Number(seat.fare?.customerFare);
-  if (!Number.isFinite(customerAmount) || customerAmount <= 0) fail("Supplier did not return a valid customer fare", 502);
+  const totalFare = (field) => {
+    const fares = seats.map((seat) => Number(seat.fare?.[field]));
+    if (fares.some((fare) => !Number.isFinite(fare) || fare <= 0)) {
+      fail("Supplier did not return a valid " + field + " for every selected seat", 502);
+    }
+    return fares.reduce((total, fare) => total + Math.round(fare * 100), 0) / 100;
+  };
+  const netFare = totalFare("netFare");
+  const grossFare = totalFare("grossFare");
+  const customerAmount = totalFare("customerFare");
 
   const body = {
     TUI: tui,
-    NumberOfPassengers: 1,
+    NumberOfPassengers: passengers.length,
     IsTrvavelerSave: false,
     NetFare: netFare,
     GrossFare: grossFare,
-    FareChangeAcceptor: false,
+    ...(multiplePassengers ? {
+      layoutID: layout.layoutID ?? layout.layoutId ?? 0,
+      operatorId: bus.operatorId,
+      DRefNo: "",
+      AgentATI: "",
+      Promo: layout.promo ?? layout.Promo ?? { Code: "", EmplyID: "", Amount: 0, RefID: "", IsCashback: false },
+    } : { FareChangeAcceptor: false }),
     MultiPayment: "",
     BusSeatBlockKey: "",
     PaymentGatewayCode: "",
@@ -56,14 +67,14 @@ export const createBusTravelItineraryService = async ({ tui, busServiceId, seatN
     SearchType: "O",
     agentAddOnMarkUp: 0,
     AgentAddOnDiscount: 0,
-    Passengers: [{
-      PassengerID: 1,
-      Title: passenger.title,
+    Passengers: passengers.map((passenger, index) => ({
+      PassengerID: index + 1,
+      Title: multiplePassengers ? passenger.title.toUpperCase() : passenger.title,
       ApproverManagers: { Managers: [], Type: "" },
       FirstName: passenger.firstName,
       LastName: passenger.lastName,
       Age: String(passenger.age),
-    }],
+    })),
     ContactDetails: {
       EmailID: contact.email,
       PhoneNo: contact.phone,
@@ -76,10 +87,10 @@ export const createBusTravelItineraryService = async ({ tui, busServiceId, seatN
       bUSTrvItiOnwardReq: [{
         ProviderCode: bus.provider,
         ConversationID: "",
-        RowNumber: "0",
+        RowNumber: multiplePassengers ? passengers.map((_, index) => index + 1).join(",") : "0",
         busTrvItiBusDetails: {
-          BUID: pickPoint.buid,
-          DUID: dropPoint.duid,
+          BUID: multiplePassengers ? String(pickPoint.buid) : pickPoint.buid,
+          DUID: multiplePassengers ? String(dropPoint.duid) : dropPoint.duid,
           ServiceID: busServiceId,
           SourceName: bus.from,
           DestinationName: bus.to,
@@ -109,7 +120,7 @@ export const createBusTravelItineraryService = async ({ tui, busServiceId, seatN
     journeyDate,
     buid: String(pickPoint.buid),
     duid: String(dropPoint.duid),
-    passenger,
+    passenger: multiplePassengers ? passengers : passengers[0],
     contact,
     customerAmount,
     supplierNetAmount: netFare,
