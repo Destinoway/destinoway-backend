@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { protectCustomer } from "../src/middleware/customerAuth.middleware.js";
 import { requireInternalService } from "../src/middleware/internalServiceAuth.middleware.js";
-import { validateToken } from "../src/modules/internalAuth/internalAuth.controller.js";
+import {
+  getCustomerProfile,
+  validateToken,
+} from "../src/modules/internalAuth/internalAuth.controller.js";
 import internalAuthRoutes from "../src/modules/internalAuth/internalAuth.routes.js";
 import User from "../src/modules/user/user.model.js";
 import { generateAccessToken } from "../src/utils/authentication/token.util.js";
@@ -14,6 +17,7 @@ const ACTIVE_CUSTOMER_ID = "65a000000000000000000001";
 const NOT_FOUND_ID = "65a000000000000000000002";
 const INACTIVE_ID = "65a000000000000000000003";
 const NON_CUSTOMER_ID = "65a000000000000000000004";
+const PROFILE_ID = "65a000000000000000000005";
 
 const originalEnv = (name) => process.env[name];
 const restoreEnv = (name, value) => {
@@ -52,6 +56,29 @@ const postValidation = async (body, serviceToken = INTERNAL_SERVICE_TOKEN) => {
   });
   if (authorized)
     await validateToken(req, res, (error) => {
+      throw error;
+    });
+  return { status: res.statusCode, body: res.body };
+};
+
+const postCustomerProfile = async (
+  body,
+  serviceToken = INTERNAL_SERVICE_TOKEN,
+) => {
+  const res = responseStub();
+  const req = {
+    body,
+    get: (name) =>
+      name.toLowerCase() === "x-internal-service-token"
+        ? serviceToken
+        : undefined,
+  };
+  let authorized = false;
+  requireInternalService(req, res, () => {
+    authorized = true;
+  });
+  if (authorized)
+    await getCustomerProfile(req, res, (error) => {
       throw error;
     });
   return { status: res.statusCode, body: res.body };
@@ -231,4 +258,162 @@ test("existing customer access token generation and Bearer middleware remain com
   const mountedRoute = internalAuthRoutes.stack.find((layer) => layer.route);
   assert.equal(mountedRoute.route.path, "/validate-token");
   assert.equal(mountedRoute.route.methods.post, true);
+
+  const profileRoute = internalAuthRoutes.stack.find(
+    (layer) => layer.route?.path === "/customer-profile",
+  );
+  assert.equal(profileRoute.route.methods.post, true);
+  assert.equal(profileRoute.route.stack.length, 2);
+  assert.equal(profileRoute.route.stack[0].handle, requireInternalService);
+});
+
+test("internal customer profile requires internal service and live customer authentication, and exposes only allowlisted fields", async (t) => {
+  const previousJwtSecret = originalEnv("JWT_SECRET");
+  const previousServiceToken = originalEnv("INTERNAL_SERVICE_TOKEN");
+  process.env.JWT_SECRET = JWT_SECRET;
+  process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SERVICE_TOKEN;
+  t.after(() => {
+    restoreEnv("JWT_SECRET", previousJwtSecret);
+    restoreEnv("INTERNAL_SERVICE_TOKEN", previousServiceToken);
+  });
+
+  const users = {
+    [PROFILE_ID]: {
+      _id: PROFILE_ID,
+      type: "customer",
+      isActive: true,
+      name: "Asha",
+      email: "asha@example.com",
+      mobileCountryCode: "+91",
+      mobile: "9876543210",
+      avatar: null,
+      password: "must-not-leak",
+      refreshToken: "must-not-leak",
+      googleId: "must-not-leak",
+      role: "must-not-leak",
+      gender: "must-not-leak",
+      dateOfBirth: "must-not-leak",
+      isEmailVerified: true,
+    },
+    [INACTIVE_ID]: {
+      _id: INACTIVE_ID,
+      type: "customer",
+      isActive: false,
+    },
+    [NON_CUSTOMER_ID]: {
+      _id: NON_CUSTOMER_ID,
+      type: "staff",
+      isActive: true,
+    },
+  };
+  const profileProjection =
+    "_id type isActive name email mobileCountryCode mobile avatar";
+  t.mock.method(User, "findById", (id) => ({
+    select: async (fields) => {
+      assert.equal(fields, profileProjection);
+      return users[id] ?? null;
+    },
+  }));
+
+  const validToken = signAccessToken(PROFILE_ID);
+  delete process.env.INTERNAL_SERVICE_TOKEN;
+  assert.deepEqual(await postCustomerProfile({ accessToken: validToken }), {
+    status: 503,
+    body: { valid: false },
+  }, "missing internal service credential configuration fails closed");
+  process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SERVICE_TOKEN;
+  assert.deepEqual(await postCustomerProfile({ accessToken: validToken }, null), {
+    status: 401,
+    body: { valid: false },
+  }, "missing internal service credentials are rejected");
+  assert.deepEqual(await postCustomerProfile({ accessToken: validToken }, "wrong"), {
+    status: 401,
+    body: { valid: false },
+  }, "invalid internal service credentials are rejected");
+  assert.deepEqual(await postCustomerProfile({}), {
+    status: 400,
+    body: { valid: false },
+  }, "missing access tokens are rejected");
+  assert.deepEqual(await postCustomerProfile({ accessToken: "" }), {
+    status: 400,
+    body: { valid: false },
+  });
+  assert.deepEqual(
+    await postCustomerProfile({ accessToken: validToken, userId: INACTIVE_ID }),
+    { status: 400, body: { valid: false } },
+    "user-supplied identity fields are rejected",
+  );
+  assert.deepEqual(await postCustomerProfile({ accessToken: "not-a-jwt" }), {
+    status: 401,
+    body: { valid: false },
+  }, "invalid access tokens are rejected");
+  assert.deepEqual(
+    await postCustomerProfile({
+      accessToken: signAccessToken(PROFILE_ID, { expiresIn: -1 }),
+    }),
+    { status: 401, body: { valid: false } },
+    "expired access tokens are rejected",
+  );
+  assert.deepEqual(
+    await postCustomerProfile({ accessToken: signAccessToken(INACTIVE_ID) }),
+    { status: 401, body: { valid: false } },
+    "inactive customers are rejected",
+  );
+  assert.deepEqual(
+    await postCustomerProfile({ accessToken: signAccessToken(NON_CUSTOMER_ID) }),
+    { status: 401, body: { valid: false } },
+    "non-customer identities are rejected",
+  );
+  assert.deepEqual(
+    await postCustomerProfile({ accessToken: signAccessToken(NOT_FOUND_ID) }),
+    { status: 401, body: { valid: false } },
+    "deleted or missing users are rejected",
+  );
+
+  const result = await postCustomerProfile({ accessToken: validToken });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, {
+    success: true,
+    message: "Customer profile fetched successfully",
+    data: {
+      profile: {
+        name: "Asha",
+        email: "asha@example.com",
+        mobileCountryCode: "+91",
+        mobile: "9876543210",
+        avatar: null,
+      },
+    },
+    meta: null,
+  });
+  assert.deepEqual(Object.keys(result.body.data.profile).sort(), [
+    "avatar",
+    "email",
+    "mobile",
+    "mobileCountryCode",
+    "name",
+  ]);
+});
+
+test("internal customer profile forwards unexpected database failures to the shared error handler", async (t) => {
+  const previousJwtSecret = originalEnv("JWT_SECRET");
+  const previousServiceToken = originalEnv("INTERNAL_SERVICE_TOKEN");
+  process.env.JWT_SECRET = JWT_SECRET;
+  process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SERVICE_TOKEN;
+  t.after(() => {
+    restoreEnv("JWT_SECRET", previousJwtSecret);
+    restoreEnv("INTERNAL_SERVICE_TOKEN", previousServiceToken);
+  });
+
+  const databaseError = new Error("database unavailable");
+  t.mock.method(User, "findById", () => ({
+    select: async () => {
+      throw databaseError;
+    },
+  }));
+
+  await assert.rejects(
+    postCustomerProfile({ accessToken: signAccessToken(PROFILE_ID) }),
+    (error) => error === databaseError,
+  );
 });
