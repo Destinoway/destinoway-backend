@@ -1,8 +1,10 @@
 import { setTimeout as delay } from "node:timers/promises";
+import redisClient from "../../../config/redis.js";
 import { startBusSearchService, getBusSearchService } from "../search/search.service.js";
 
-const cache = new Map();
 const pending = new Map();
+const COUNT_TTL_SECONDS = 120;
+const UNAVAILABLE_TTL_SECONDS = 15;
 
 async function searchCount(trip) {
   const options = { timeout: 2500 };
@@ -15,16 +17,28 @@ async function searchCount(trip) {
 }
 
 export async function getAvailability({ from, to }, onward) {
-  const key = JSON.stringify([from, to, onward]);
-  const cached = cache.get(key);
-  if (cached?.expiresAt > Date.now()) return cached.count;
+  const key = `AKBAR:bus:popular-routes:count:${JSON.stringify([from, to, onward])}`;
+  try {
+    const cached = redisClient.isReady ? await redisClient.get(key) : null;
+    if (cached === "null") return null;
+    if (cached !== null && /^\d+$/.test(cached)) return Number(cached);
+  } catch (error) {
+    console.warn("POPULAR BUS ROUTES: cache read failed", error.message);
+  }
+
   if (pending.has(key)) return pending.get(key);
   if (pending.size >= 16) return null;
 
-  const lookup = searchCount({ from, to, onward }).catch(() => null).then((count) => {
-    cache.delete(key);
-    cache.set(key, { count, expiresAt: Date.now() + (count === null ? 15_000 : 120_000) });
-    if (cache.size > 500) cache.delete(cache.keys().next().value);
+  const lookup = searchCount({ from, to, onward }).catch(() => null).then(async (count) => {
+    try {
+      if (redisClient.isReady) {
+        await redisClient.set(key, String(count), {
+          EX: count === null ? UNAVAILABLE_TTL_SECONDS : COUNT_TTL_SECONDS,
+        });
+      }
+    } catch (error) {
+      console.warn("POPULAR BUS ROUTES: cache write failed", error.message);
+    }
     return count;
   }).finally(() => pending.delete(key));
   pending.set(key, lookup);
