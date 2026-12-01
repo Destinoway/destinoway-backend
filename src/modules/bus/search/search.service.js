@@ -2,13 +2,13 @@ import { startAkbarBusSearch, getAkbarBusSearch } from "./adapters/akbar/api/sea
 import { mapAkbarBusSearch } from "./adapters/akbar/mappers/search.mapper.js";
 import { cacheCompletedBusSearch } from "./searchCache.js";
 
-export const startBusSearchService = async (trip) => {
-  const response = await startAkbarBusSearch(trip);
+export const startBusSearchService = async (trip, options) => {
+  const response = await startAkbarBusSearch(trip, options);
   return mapAkbarBusSearch(response);
 };
 
-export const getBusSearchService = async (tui) => {
-  const response = await getAkbarBusSearch(tui);
+export const getBusSearchService = async (tui, options) => {
+  const response = await getAkbarBusSearch(tui, options);
   await cacheCompletedBusSearch(response);
   return mapAkbarBusSearch(response);
 };

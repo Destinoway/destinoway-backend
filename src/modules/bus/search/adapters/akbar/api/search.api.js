@@ -10,7 +10,7 @@ const assertSuccess = (data, operation) => {
   return data;
 };
 
-export const startAkbarBusSearch = async ({ from, to, onward }) =>
+export const startAkbarBusSearch = async ({ from, to, onward }, options) =>
   assertSuccess(
     await akbarBusPost("/api/bus/expresssearch", (session) => ({
       Source: null,
@@ -19,15 +19,15 @@ export const startAkbarBusSearch = async ({ from, to, onward }) =>
       TUI: "",
       ClientId: session.clientId,
       Trips: [{ From: from, To: to, Return: null, Onward: onward }],
-    })),
+    }), options),
     "expresssearch",
   );
 
-export const getAkbarBusSearch = async (tui) =>
+export const getAkbarBusSearch = async (tui, options) =>
   assertSuccess(
     await akbarBusPost("/api/bus/getexpresssearch", (session) => ({
       TUI: tui,
       ClientID: session.clientId,
-    })),
+    }), options),
     "getexpresssearch",
   );
