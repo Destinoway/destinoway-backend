@@ -7,4 +7,4 @@ export function getFirebaseMessaging() {
     : initializeApp({ credential: applicationDefault() });
 
   return getMessaging(app);
-}
+} 
