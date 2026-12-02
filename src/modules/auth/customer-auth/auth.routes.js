@@ -6,8 +6,6 @@ import { googleLogin } from "./google/google.controller.js";
 
 import { refreshAccessToken } from "./refresh.controller.js";
 import { logoutCustomer } from "./logout.controller.js";
-import { protectCustomer } from "../../../middleware/customerAuth.middleware.js";
-import { getSessions, logoutAllSessions, revokeSession } from "../session.controller.js";
 
 const router = express.Router();
 
@@ -25,9 +23,6 @@ router.post("/google", googleLogin);
 // 🔹 TOKEN
 router.post("/refresh", refreshAccessToken);
 router.post("/logout", logoutCustomer);
-router.post("/logout-all", protectCustomer, logoutAllSessions);
-router.get("/sessions", protectCustomer, getSessions);
-router.delete("/sessions/:sessionId", protectCustomer, revokeSession);
 
 
 export default router;

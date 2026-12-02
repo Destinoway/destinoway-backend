@@ -1,11 +1,14 @@
 import { asyncHandler } from "../../../../middleware/asyncHandler.js";
 import {
+  generateAccessToken,
+  generateRefreshToken,
+} from "../../../../utils/authentication/token.util.js";
+import {
   sendError,
   sendSuccess,
 } from "../../../../utils/response/ApiResponse.js";
 
 import { findOrCreateAndMergeUser } from "../auth.service.js";
-import { createUserSession } from "../../session.service.js";
 
 export const googleLogin = asyncHandler(async (req, res) => {
   try {
@@ -45,7 +48,11 @@ export const googleLogin = asyncHandler(async (req, res) => {
       return sendError(res, "Account is deactivated", 403);
     }
 
-    const { accessToken, refreshToken, sessionId } = await createUserSession(user, "customer_app", req);
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
+
+    user.refreshToken = refreshToken;
+    await user.save();
 
 
     return sendSuccess(res, "Google login successful", {
@@ -58,7 +65,6 @@ export const googleLogin = asyncHandler(async (req, res) => {
       type: user.type,
       accessToken,
       refreshToken,
-      sessionId,
 
       // ✅ FIXED
       profileCompleted: user.profileCompleted,

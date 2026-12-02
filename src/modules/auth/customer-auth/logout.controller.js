@@ -4,8 +4,7 @@ import {
   sendSuccess,
 } from "../../../utils/response/ApiResponse.js";
 
-import { revokeSessionByRefreshToken } from "../session.service.js";
-import { verifyRefreshToken } from "../../../utils/authentication/token.util.js";
+import User from "../../user/user.model.js";
 
 export const logoutCustomer = asyncHandler(async (req, res) => {
   const { refreshToken } = req.body;
@@ -14,14 +13,16 @@ export const logoutCustomer = asyncHandler(async (req, res) => {
     return sendError(res, "Refresh token required", 400);
   }
 
-  let decoded;
-  try {
-    decoded = verifyRefreshToken(refreshToken);
-  } catch {
-    return sendError(res, "Invalid refresh token", 401);
+  // 🔥 FIND USER BY TOKEN
+  const user = await User.findOne({ refreshToken });
+
+  if (!user) {
+    return sendError(res, "User not found", 404);
   }
-  const revoked = await revokeSessionByRefreshToken(decoded.id, refreshToken);
-  if (!revoked) return sendError(res, "Invalid refresh token", 401);
+
+  // 🔥 REMOVE TOKEN
+  user.refreshToken = null;
+  await user.save();
 
   return sendSuccess(res, "Logout successful");
 });
