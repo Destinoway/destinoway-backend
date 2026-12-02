@@ -1,20 +1,11 @@
-import jwt from "jsonwebtoken";
+import { signUserToken, verifyUserToken } from "./jwtConfig.js";
 
-export const generateAccessToken = (user) =>
-  jwt.sign(
-    { id: user._id || user.id, role: user.role },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: "60m",
-    },
-  );
+export const generateAccessToken = (user, session = null) => signUserToken(user, "access", session);
+export const generateRefreshToken = (user, session = null) => signUserToken(user, "refresh", session);
+export const generateEmailVerificationToken = (user) =>
+  signUserToken(user, "email_verification");
 
-
-export const generateRefreshToken = (user) =>
-  jwt.sign(
-    { id: user._id || user.id, role: user.role },
-    process.env.JWT_REFRESH_SECRET,
-    {
-      expiresIn: "7d",
-    },
-  );
+export const verifyAccessToken = (token) => verifyUserToken(token, "access");
+export const verifyRefreshToken = (token) => verifyUserToken(token, "refresh");
+export const verifyEmailVerificationToken = (token) =>
+  verifyUserToken(token, "email_verification");

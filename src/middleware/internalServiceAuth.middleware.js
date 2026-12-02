@@ -29,11 +29,15 @@ const safelyMatches = (expected, candidate) => {
   return wellFormed && timingSafeEqual(expected, candidateBytes);
 };
 
-export const requireInternalService = (req, res, next) => {
+export const checkInternalServiceCredential = (candidate) => {
   const expected = readConfiguredSecret();
-  if (!expected) return res.status(503).json({ valid: false });
+  if (!expected) return "not_configured";
+  return safelyMatches(expected, candidate) ? "valid" : "unauthorized";
+};
 
-  const candidate = req.get("x-internal-service-token");
-  if (!safelyMatches(expected, candidate)) return unauthorized(res);
+export const requireInternalService = (req, res, next) => {
+  const result = checkInternalServiceCredential(req.get("x-internal-service-token"));
+  if (result === "not_configured") return res.status(503).json({ valid: false });
+  if (result === "unauthorized") return unauthorized(res);
   return next();
 };

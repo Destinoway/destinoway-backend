@@ -8,6 +8,8 @@ import { errorHandler } from "@destinoway/shared";
 import addBalanceRoute from "./modules/addPayment/addPaymentRoutes.js";
 import authRoutes from "./modules/auth/admin-auth/auth.routes.js";
 import internalAuthRoutes from "./modules/internalAuth/internalAuth.routes.js";
+import internalAuthV2Routes from "./modules/internalAuth/internalAuthV2.routes.js";
+import internalActorRoutes from "./modules/internalActors/internalActors.routes.js";
 import otpRoutes from "./modules/auth/customer-auth/auth.routes.js";
 import destination from "./modules/hotel/hotel/destination/destination.routes.js";
 import customerProfileRoutes from "./modules/auth/customer-auth/customer-documents/customerDocument.routes.js";
@@ -87,6 +89,8 @@ app.use(
 app.use(express.static("public"));
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/internal/auth", internalAuthRoutes);
+app.use("/api/v2/internal/auth", internalAuthV2Routes);
+app.use("/api/v1/internal/actors", internalActorRoutes);
 app.use("/api/v1/media", mediaRoutes);
 app.use("/api/v1/hotelSearch", hotelSearch);
 app.use("/api/v1/bus", busRoutes);
