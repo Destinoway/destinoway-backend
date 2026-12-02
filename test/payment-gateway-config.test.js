@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
+import jwt from "jsonwebtoken";
 import { errorHandler } from "@destinoway/shared";
 import routes from "../src/modules/gateways/routes/paymentGateway.routes.js";
 import PaymentGateway from "../src/modules/gateways/models/paymentGateway.model.js";
 import User from "../src/modules/user/user.model.js";
 import { createPaymentGatewayConfig } from "../src/modules/gateways/services/paymentGateway.service.js";
-import { generateAccessToken } from "../src/utils/authentication/token.util.js";
 
 test("payment gateway creation enforces auth, permissions, validation and uniqueness", async (t) => {
   let account = { _id: "test-admin", isActive: true, role: { name: "admin", type: "admin", isActive: true, permissions: {} } };
@@ -18,29 +18,10 @@ test("payment gateway creation enforces auth, permissions, validation and unique
     saved.push(doc);
     return doc;
   });
-  const jwtEnv = {
-    JWT_SECRET: "gateway-config-test-access-secret",
-    JWT_REFRESH_SECRET: "gateway-config-test-refresh-secret",
-    JWT_ISSUER: "test-main-backend",
-    JWT_ACCESS_AUDIENCE: "test-api",
-    JWT_REFRESH_AUDIENCE: "test-refresh",
-    JWT_EMAIL_VERIFICATION_AUDIENCE: "test-email-verification",
-    JWT_ALGORITHM: "HS256",
-    JWT_ACCESS_EXPIRES_IN: "60m",
-    JWT_REFRESH_EXPIRES_IN: "7d",
-    JWT_EMAIL_VERIFICATION_EXPIRES_IN: "1d",
-  };
-  const previousJwtEnv = Object.fromEntries(
-    Object.keys(jwtEnv).map((key) => [key, process.env[key]]),
-  );
-  Object.assign(process.env, jwtEnv);
-  t.after(() => {
-    for (const [key, value] of Object.entries(previousJwtEnv)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  });
-  const token = generateAccessToken({ id: "test-admin" });
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "gateway-config-test-secret";
+  t.after(() => previousSecret === undefined ? delete process.env.JWT_SECRET : process.env.JWT_SECRET = previousSecret);
+  const token = jwt.sign({ id: "test-admin" }, process.env.JWT_SECRET);
   const app = express();
   app.use(express.json());
   app.use("/api/v1/payment-gateways", routes);

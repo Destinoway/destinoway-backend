@@ -1,4 +1,8 @@
 import { asyncHandler } from "../../../../middleware/asyncHandler.js";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+} from "../../../../utils/authentication/token.util.js";
 import { parseMobileNumber } from "../../../../utils/mobileNumber.js";
 import {
   sendError,
@@ -7,7 +11,6 @@ import {
 
 import { findOrCreateAndMergeUser } from "../auth.service.js";
 import { sendOTPService, verifyOTPService } from "./otp.service.js";
-import { createUserSession } from "../../session.service.js";
 
 export const sendOTP = asyncHandler(async (req, res) => {
   const { mobile, mobileCountryCode } = parseMobileNumber(req.body.mobile, req.body.mobileCountryCode);
@@ -41,7 +44,10 @@ export const verifyOTP = asyncHandler(async (req, res) => {
     return sendError(res, "Account is deactivated", 403);
   }
 
-  const { accessToken, refreshToken, sessionId } = await createUserSession(user, "customer_app", req);
+  const accessToken = generateAccessToken(user);
+  const refreshToken = generateRefreshToken(user);
+
+  user.refreshToken = refreshToken;
 
   // ✅ PROFILE COMPLETION CHECK
   user.profileCompleted = !!(user.name && user.email && user.mobile);
@@ -64,7 +70,6 @@ export const verifyOTP = asyncHandler(async (req, res) => {
 
     accessToken,
     refreshToken,
-    sessionId,
     profileCompleted: user.profileCompleted,
     profilePopupDismissed: user.profilePopupDismissed,
   });

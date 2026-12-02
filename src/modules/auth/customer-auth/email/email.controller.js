@@ -1,11 +1,14 @@
 import { asyncHandler } from "../../../../middleware/asyncHandler.js";
 import {
+  generateAccessToken,
+  generateRefreshToken,
+} from "../../../../utils/authentication/token.util.js";
+import {
   sendError,
   sendSuccess,
 } from "../../../../utils/response/ApiResponse.js";
 
 import { sendEmailOtpService, verifyEmailOtpService } from "./email.service.js";
-import { createUserSession } from "../../session.service.js";
 
 export const sendEmailOtp = asyncHandler(async (req, res) => {
   const email = req.body.email?.toLowerCase().trim();
@@ -29,7 +32,10 @@ export const verifyEmailOtp = asyncHandler(async (req, res) => {
 
   const user = await verifyEmailOtpService(email, otp);
 
-  const { accessToken, refreshToken, sessionId } = await createUserSession(user, "customer_app", req);
+  const accessToken = generateAccessToken(user);
+  const refreshToken = generateRefreshToken(user);
+
+  user.refreshToken = refreshToken;
 
   // ✅ PROFILE COMPLETION CHECK
   user.profileCompleted = !!(user.name && user.email && user.mobile);
@@ -49,7 +55,6 @@ export const verifyEmailOtp = asyncHandler(async (req, res) => {
     isMobileVerified: user.isMobileVerified ?? false,
     accessToken,
     refreshToken,
-    sessionId,
     profileCompleted: user.profileCompleted,
     profilePopupDismissed: user.profilePopupDismissed,
   });
