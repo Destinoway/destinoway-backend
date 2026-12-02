@@ -1,5 +1,13 @@
 import User from "../../user/user.model.js";
+import { ensureCustomerAssignment } from "../../user/userActorAssignment.service.js";
 import { assertMobileCountryMatches, normalizeMobileCountryCode } from "../../../utils/mobileNumber.js";
+
+const ensureActorAssignmentForCustomer = async (user) => {
+  if (user?.type === "customer") {
+    await ensureCustomerAssignment(user._id || user.id);
+  }
+  return user;
+};
 
 export const findOrCreateAndMergeUser = async ({
   email,
@@ -24,7 +32,7 @@ export const findOrCreateAndMergeUser = async ({
     if (mobile) userByMobile = await User.findOne({ mobile });
 
     if (provider === "google") {
-      if (userByGoogle) return userByGoogle;
+      if (userByGoogle) return ensureActorAssignmentForCustomer(userByGoogle);
 
       if (userByEmail) {
 
@@ -38,11 +46,11 @@ export const findOrCreateAndMergeUser = async ({
         }
 
         await userByEmail.save();
-        return userByEmail;
+        return ensureActorAssignmentForCustomer(userByEmail);
       }
 
       // 🔥 NEW USER
-      return await User.create({
+      const user = await User.create({
         email,
         name: name || "",
         avatar: avatar || null,
@@ -52,6 +60,7 @@ export const findOrCreateAndMergeUser = async ({
         isEmailVerified: true,
         isActive: true,
       });
+      return ensureActorAssignmentForCustomer(user);
     }
 
     if (provider === "otp") {
@@ -67,11 +76,11 @@ export const findOrCreateAndMergeUser = async ({
         }
 
         await userByMobile.save();
-        return userByMobile;
+        return ensureActorAssignmentForCustomer(userByMobile);
       }
 
       // 🔥 NEW USER
-      return await User.create({
+      const user = await User.create({
         mobile,
         mobileCountryCode,
         providers: ["otp"],
@@ -79,6 +88,7 @@ export const findOrCreateAndMergeUser = async ({
         isMobileVerified: true,
         isActive: true,
       });
+      return ensureActorAssignmentForCustomer(user);
     }
 
     if (provider === "email") {
@@ -91,16 +101,17 @@ export const findOrCreateAndMergeUser = async ({
         }
 
         await userByEmail.save();
-        return userByEmail;
+        return ensureActorAssignmentForCustomer(userByEmail);
       }
 
-      return await User.create({
+      const user = await User.create({
         email,
         providers: ["email"],
         type: "customer",
         isEmailVerified: true,
         isActive: true,
       });
+      return ensureActorAssignmentForCustomer(user);
     }
 
     throw new Error("Invalid auth provider");

@@ -1,13 +1,9 @@
-import jwt from "jsonwebtoken";
 import { sendEmail } from "../../utils/sendEmail.js";
 import { verifyEmailTemplate } from "./email.templates.js";
+import { generateEmailVerificationToken } from "../../utils/authentication/token.util.js";
 
 export const sendVerificationEmail = async (user) => {
-  const token = jwt.sign(
-    { id: user._id },
-    process.env.JWT_SECRET,
-    { expiresIn: "1d" }
-  );
+  const token = generateEmailVerificationToken(user);
 
 const verifyLink = `${process.env.CLIENT_URL}/api/v1/auth/verify-email?token=${token}`;
 

@@ -9,20 +9,53 @@ import {
 } from "../src/modules/internalAuth/internalAuth.controller.js";
 import internalAuthRoutes from "../src/modules/internalAuth/internalAuth.routes.js";
 import User from "../src/modules/user/user.model.js";
+import UserActorAssignment from "../src/modules/user/userActorAssignment.model.js";
 import { generateAccessToken } from "../src/utils/authentication/token.util.js";
 
 const JWT_SECRET = "test-access-secret-for-internal-validation";
+const JWT_REFRESH_SECRET = "test-refresh-secret-for-internal-validation";
 const INTERNAL_SERVICE_TOKEN = "0123456789abcdef".repeat(4);
+const JWT_CONFIG = {
+  JWT_SECRET,
+  JWT_REFRESH_SECRET,
+  JWT_ISSUER: "test-main-backend",
+  JWT_ACCESS_AUDIENCE: "test-api",
+  JWT_REFRESH_AUDIENCE: "test-refresh",
+  JWT_EMAIL_VERIFICATION_AUDIENCE: "test-email-verification",
+  JWT_ALGORITHM: "HS256",
+  JWT_ACCESS_EXPIRES_IN: "60m",
+  JWT_REFRESH_EXPIRES_IN: "7d",
+  JWT_EMAIL_VERIFICATION_EXPIRES_IN: "1d",
+  JWT_LEGACY_TOKENS_UNTIL: "2099-01-01T00:00:00.000Z",
+};
 const ACTIVE_CUSTOMER_ID = "65a000000000000000000001";
 const NOT_FOUND_ID = "65a000000000000000000002";
 const INACTIVE_ID = "65a000000000000000000003";
 const NON_CUSTOMER_ID = "65a000000000000000000004";
 const PROFILE_ID = "65a000000000000000000005";
 
+const mockCustomerAssignments = (t, activeIds) => {
+  const active = new Set(activeIds);
+  t.mock.method(UserActorAssignment, "findOne", (filter) => ({
+    lean: async () => active.has(filter.userId.toString())
+      ? { userId: filter.userId, actorType: "customer", status: "active" }
+      : null,
+  }));
+};
+
 const originalEnv = (name) => process.env[name];
 const restoreEnv = (name, value) => {
   if (value === undefined) delete process.env[name];
   else process.env[name] = value;
+};
+const configureJwt = (t) => {
+  const previous = Object.fromEntries(
+    Object.keys(JWT_CONFIG).map((name) => [name, originalEnv(name)]),
+  );
+  Object.assign(process.env, JWT_CONFIG);
+  t.after(() => {
+    for (const [name, value] of Object.entries(previous)) restoreEnv(name, value);
+  });
 };
 
 const responseStub = () => ({
@@ -85,12 +118,10 @@ const postCustomerProfile = async (
 };
 
 test("internal token validation enforces service auth, JWT checks, and customer identity", async (t) => {
-  const previousJwtSecret = originalEnv("JWT_SECRET");
+  configureJwt(t);
   const previousServiceToken = originalEnv("INTERNAL_SERVICE_TOKEN");
-  process.env.JWT_SECRET = JWT_SECRET;
   process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SERVICE_TOKEN;
   t.after(() => {
-    restoreEnv("JWT_SECRET", previousJwtSecret);
     restoreEnv("INTERNAL_SERVICE_TOKEN", previousServiceToken);
   });
 
@@ -106,6 +137,7 @@ test("internal token validation enforces service auth, JWT checks, and customer 
   t.mock.method(User, "findById", (id) => ({
     select: async () => users[id] ?? null,
   }));
+  mockCustomerAssignments(t, [ACTIVE_CUSTOMER_ID]);
 
   delete process.env.INTERNAL_SERVICE_TOKEN;
   assert.deepEqual(
@@ -228,9 +260,7 @@ test("internal token validation enforces service auth, JWT checks, and customer 
 });
 
 test("existing customer access token generation and Bearer middleware remain compatible", async (t) => {
-  const previousJwtSecret = originalEnv("JWT_SECRET");
-  process.env.JWT_SECRET = JWT_SECRET;
-  t.after(() => restoreEnv("JWT_SECRET", previousJwtSecret));
+  configureJwt(t);
   t.mock.method(User, "findById", () => ({
     select: async () => ({
       _id: ACTIVE_CUSTOMER_ID,
@@ -238,6 +268,7 @@ test("existing customer access token generation and Bearer middleware remain com
       isActive: true,
     }),
   }));
+  mockCustomerAssignments(t, [ACTIVE_CUSTOMER_ID]);
 
   const accessToken = generateAccessToken({ _id: ACTIVE_CUSTOMER_ID });
   const decoded = jwt.verify(accessToken, JWT_SECRET, {
@@ -268,12 +299,10 @@ test("existing customer access token generation and Bearer middleware remain com
 });
 
 test("internal customer profile requires internal service and live customer authentication, and exposes only allowlisted fields", async (t) => {
-  const previousJwtSecret = originalEnv("JWT_SECRET");
+  configureJwt(t);
   const previousServiceToken = originalEnv("INTERNAL_SERVICE_TOKEN");
-  process.env.JWT_SECRET = JWT_SECRET;
   process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SERVICE_TOKEN;
   t.after(() => {
-    restoreEnv("JWT_SECRET", previousJwtSecret);
     restoreEnv("INTERNAL_SERVICE_TOKEN", previousServiceToken);
   });
 
@@ -314,6 +343,7 @@ test("internal customer profile requires internal service and live customer auth
       return users[id] ?? null;
     },
   }));
+  mockCustomerAssignments(t, [PROFILE_ID]);
 
   const validToken = signAccessToken(PROFILE_ID);
   delete process.env.INTERNAL_SERVICE_TOKEN;
@@ -396,12 +426,10 @@ test("internal customer profile requires internal service and live customer auth
 });
 
 test("internal customer profile forwards unexpected database failures to the shared error handler", async (t) => {
-  const previousJwtSecret = originalEnv("JWT_SECRET");
+  configureJwt(t);
   const previousServiceToken = originalEnv("INTERNAL_SERVICE_TOKEN");
-  process.env.JWT_SECRET = JWT_SECRET;
   process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SERVICE_TOKEN;
   t.after(() => {
-    restoreEnv("JWT_SECRET", previousJwtSecret);
     restoreEnv("INTERNAL_SERVICE_TOKEN", previousServiceToken);
   });
 
