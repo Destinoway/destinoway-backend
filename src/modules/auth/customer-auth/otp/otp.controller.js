@@ -6,7 +6,11 @@ import {
 } from "../../../../utils/response/ApiResponse.js";
 
 import { findOrCreateAndMergeUser } from "../auth.service.js";
-import { sendOTPService, verifyOTPService } from "./otp.service.js";
+import {
+  issueCaptainRegistrationMobileProof,
+  sendOTPService,
+  verifyOTPService,
+} from "./otp.service.js";
 import { createUserSession } from "../../session.service.js";
 
 export const sendOTP = asyncHandler(async (req, res) => {
@@ -19,6 +23,30 @@ export const sendOTP = asyncHandler(async (req, res) => {
   await sendOTPService(mobile, mobileCountryCode);
 
   return sendSuccess(res, "OTP sent successfully");
+});
+
+export const verifyCaptainRegistrationOTP = asyncHandler(async (req, res) => {
+  const { mobile, mobileCountryCode } = parseMobileNumber(
+    req.body.mobile,
+    req.body.mobileCountryCode,
+  );
+  const otp = String(req.body.otp || "");
+
+  if (!mobile || !otp) {
+    return sendError(res, "Invalid mobile or OTP", 400);
+  }
+
+  await verifyOTPService(mobile, otp, mobileCountryCode);
+  const proof = await issueCaptainRegistrationMobileProof(
+    mobile,
+    mobileCountryCode,
+  );
+
+  return sendSuccess(
+    res,
+    "Mobile verified for Captain registration",
+    proof,
+  );
 });
 
 export const verifyOTP = asyncHandler(async (req, res) => {

@@ -1,6 +1,10 @@
 import express from "express";
 
-import { sendOTP, verifyOTP } from "./otp/otp.controller.js";
+import {
+  sendOTP,
+  verifyCaptainRegistrationOTP,
+  verifyOTP,
+} from "./otp/otp.controller.js";
 import { sendEmailOtp, verifyEmailOtp } from "./email/email.controller.js";
 import { googleLogin } from "./google/google.controller.js";
 
@@ -14,6 +18,10 @@ const router = express.Router();
 // 🔹 OTP
 router.post("/otp/send", sendOTP);
 router.post("/otp/verify", verifyOTP);
+router.post(
+  "/otp/verify-captain-registration",
+  verifyCaptainRegistrationOTP,
+);
 
 // 🔹 EMAIL
 router.post("/email/send", sendEmailOtp);
