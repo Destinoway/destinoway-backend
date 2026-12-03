@@ -4,6 +4,8 @@ import twilio from "twilio";
 import { parseMobileNumber, normalizeMobileCountryCode, assertMobileCountryMatches } from "../src/utils/mobileNumber.js";
 import { normalizeSupportPhones } from "../src/modules/supportContact/support.phones.js";
 import User from "../src/modules/user/user.model.js";
+import UserActorAssignment from "../src/modules/user/userActorAssignment.model.js";
+import UserActorAssignmentAudit from "../src/modules/user/userActorAssignmentAudit.model.js";
 import { findOrCreateAndMergeUser } from "../src/modules/auth/customer-auth/auth.service.js";
 import { sendOTPService, verifyOTPService } from "../src/modules/auth/customer-auth/otp/otp.service.js";
 import {
@@ -47,7 +49,25 @@ test("OTP send and verify pass the selected country code through to Twilio", asy
 test("OTP login saves the calling code and rejects accounts belonging to another country", async (t) => {
   let existing = null;
   t.mock.method(User, "findOne", async () => existing);
-  t.mock.method(User, "create", async (values) => values);
+  t.mock.method(User, "create", async (values) => ({
+    ...values,
+    _id: "65a000000000000000000001",
+  }));
+  let assignment;
+  const auditEvents = new Set();
+  t.mock.method(UserActorAssignment, "updateOne", async (_filter, update) => {
+    const created = !assignment;
+    if (created) assignment = { ...update.$setOnInsert };
+    return { upsertedCount: created ? 1 : 0 };
+  });
+  t.mock.method(UserActorAssignment, "findOne", async () => assignment);
+  t.mock.method(UserActorAssignmentAudit, "create", async (event) => {
+    if (auditEvents.has(event.operationKey)) {
+      throw Object.assign(new Error("Duplicate operation key"), { code: 11000 });
+    }
+    auditEvents.add(event.operationKey);
+    return event;
+  });
   const user = await findOrCreateAndMergeUser({ mobile: "7700900123", mobileCountryCode: "+44", provider: "otp" });
   assert.equal(user.mobileCountryCode, "+44");
   existing = { mobileCountryCode: "+91", providers: ["otp"], save: async () => {} };

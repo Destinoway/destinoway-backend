@@ -1,22 +1,18 @@
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import ApiError from "../../../utils/response/ApiError.js";
 import User from "../../user/user.model.js";
 
 import {
-  generateAccessToken,
-  generateRefreshToken,
+  verifyEmailVerificationToken,
 } from "../../../utils/authentication/token.util.js";
 
 import {
-  deleteRefreshToken,
   deleteVerifyToken,
-  isRefreshTokenValid,
   isVerifyTokenValid,
-  saveRefreshToken,
 } from "../../../utils/cache/authCache.js";
+import { createUserSession, rotateUserSession, revokeSessionByRefreshToken } from "../session.service.js";
 
-export const loginUser = async ({ email, password }) => {
+export const loginUser = async ({ email, password }, req) => {
   if (!email || !password) {
     throw new ApiError(400, "Email & password required");
   }
@@ -41,14 +37,16 @@ export const loginUser = async ({ email, password }) => {
   const isMatch = await bcrypt.compare(password, user.password);
   if (!isMatch) throw new ApiError(401, "Invalid credentials");
 
-  const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
-
-  await saveRefreshToken(user._id, refreshToken);
+  const { accessToken, refreshToken, sessionId } = await createUserSession(
+    user,
+    user.role?.type === "admin" ? "admin_dashboard" : "staff_dashboard",
+    req,
+  );
 
   return {
     accessToken,
     refreshToken,
+    sessionId,
 
     user: {
       id: user._id,
@@ -64,33 +62,7 @@ export const loginUser = async ({ email, password }) => {
   };
 };
 export const refreshAccessToken = async (token) => {
-  if (!token) throw new ApiError(401, "Refresh token missing");
-
-  let decoded;
-
-  try {
-    decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
-  } catch {
-    throw new ApiError(401, "Invalid or expired refresh token");
-  }
-
-  const isValid = await isRefreshTokenValid(decoded.id, token);
-
-  if (!isValid) {
-    throw new ApiError(401, "Invalid refresh token");
-  }
-
-  await deleteRefreshToken(decoded.id, token);
-
-  const newAccessToken = generateAccessToken(decoded);
-  const newRefreshToken = generateRefreshToken(decoded);
-
-  await saveRefreshToken(decoded.id, newRefreshToken);
-
-  return {
-    accessToken: newAccessToken,
-    refreshToken: newRefreshToken,
-  };
+  return rotateUserSession(token);
 };
 
 export const logoutUser = async (userId, token) => {
@@ -98,9 +70,7 @@ export const logoutUser = async (userId, token) => {
     throw new ApiError(400, "User ID and token are required");
   }
 
-  await deleteRefreshToken(userId, token);
-
-  return true;
+  return revokeSessionByRefreshToken(userId, token);
 };
 
 export const verifyEmailService = async (token) => {
@@ -111,7 +81,7 @@ export const verifyEmailService = async (token) => {
   let decoded;
 
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = verifyEmailVerificationToken(token);
   } catch {
     throw new ApiError(400, "Invalid or expired token");
   }

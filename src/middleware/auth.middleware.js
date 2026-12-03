@@ -1,5 +1,5 @@
-import jwt from "jsonwebtoken";
 import User from "../modules/user/user.model.js";
+import { verifyAccessToken } from "../utils/authentication/token.util.js";
 
 export const protect = async (req, res, next) => {
   try {
@@ -20,7 +20,8 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = verifyAccessToken(token);
+    req.sessionId = decoded.sessionId || null;
 
     const user = await User.findById(decoded.id).select("-password").populate({
       path: "role",

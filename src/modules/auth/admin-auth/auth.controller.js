@@ -14,7 +14,7 @@ const cookieOptions = {
   sameSite: "none",
 };
 export const login = asyncHandler(async (req, res) => {
-  const data = await loginUser(req.body);
+  const data = await loginUser(req.body, req);
 
   res.cookie("accessToken", data.accessToken, {
     ...cookieOptions,
