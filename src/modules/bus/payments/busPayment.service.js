@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import Razorpay from "razorpay";
 import BusBooking from "./busBooking.model.js";
+import { busCouponPricing, getBusCouponOffers } from "./busCoupons.js";
 import { startAkbarBusPay } from "./adapters/akbar/startPay.api.js";
 import { getAkbarBookedBusItinerary } from "./adapters/akbar/getBusItinerary.api.js";
 
@@ -23,8 +24,7 @@ const minorUnits = (amount) => Math.round(Number(amount) * 100);
 const state = async (booking) => ({
   bookingId: await ensureBusBookingRefNo(booking),
   busServiceId: booking.busServiceId,
-  amount: booking.customerAmount,
-  currency: booking.currency,
+  ...busCouponPricing(booking),
   paymentStatus: booking.paymentStatus,
   supplierStatus: booking.supplierStatus,
   supplierBookStatus: booking.supplierBookStatus,
@@ -42,19 +42,86 @@ const getOwned = async (bookingId, userId) => {
   return booking;
 };
 
+const holdWindowMs = 10 * 60 * 1000;
+
+const checkHold = (booking) => {
+  if (Date.now() - booking.createdAt.getTime() > holdWindowMs) {
+    fail("Bus itinerary has expired; search and select the bus again");
+  }
+};
+
+export const getBusBookingCoupons = async ({ bookingId, userId }) => {
+  const booking = await getOwned(bookingId, userId);
+  const pricing = busCouponPricing(booking);
+  const availableCoupons = booking.paymentStatus === "unpaid" &&
+    booking.supplierStatus === "not_started" &&
+    Date.now() - booking.createdAt.getTime() <= holdWindowMs
+    ? await getBusCouponOffers(pricing.seatFareBeforeCoupon)
+    : [];
+  return { ...pricing, availableCoupons };
+};
+
+export const updateBusBookingCoupon = async ({ bookingId, userId, couponCode }) => {
+  if (couponCode !== null && (typeof couponCode !== "string" || !couponCode.trim() || couponCode.length > 128)) {
+    fail("Provide a coupon code or null to remove it", 400);
+  }
+  const booking = await getOwned(bookingId, userId);
+  checkHold(booking);
+  if (booking.paymentStatus !== "unpaid" || booking.supplierStatus !== "not_started") {
+    fail("Coupon cannot be changed after payment processing starts");
+  }
+  const { seatFareBeforeCoupon } = busCouponPricing(booking);
+  const availableCoupons = await getBusCouponOffers(seatFareBeforeCoupon);
+  const coupon = couponCode === null
+    ? null
+    : availableCoupons.find(({ code }) => code === couponCode.trim().toUpperCase());
+  if (couponCode !== null && !coupon) fail("Coupon is invalid or not applicable", 400);
+  const couponDiscount = coupon?.discount ?? 0;
+  const updatedBooking = await BusBooking.findOneAndUpdate(
+    {
+      _id: booking._id, userId, paymentStatus: "unpaid", supplierStatus: "not_started",
+      createdAt: { $gte: new Date(Date.now() - holdWindowMs) },
+      updatedAt: booking.updatedAt,
+    },
+    { $set: {
+      seatFareBeforeCoupon,
+      couponCode: coupon?.code ?? null,
+      couponDiscount,
+      customerAmount: (minorUnits(seatFareBeforeCoupon) - minorUnits(couponDiscount)) / 100,
+    } },
+    { returnDocument: "after" },
+  );
+  if (!updatedBooking) fail("Bus booking changed; refresh pricing before changing the coupon");
+  return { ...busCouponPricing(updatedBooking), availableCoupons };
+};
+
 export const createBusPaymentOrder = async ({ bookingId, userId }) => {
   if (process.env.AKBAR_BUS_PAYMENTS_ENABLED !== "true") fail("Bus payments are not enabled", 503);
   if (!process.env.AKBAR_BUS_BROWSER_KEY) fail("Akbar bus browser key is not configured", 503);
   if (!Number.isSafeInteger(Number(process.env.AKBAR_BUS_FYEAR_ID)) || Number(process.env.AKBAR_BUS_FYEAR_ID) <= 0) fail("AKBAR_BUS_FYEAR_ID is not configured", 503);
   const booking = await getOwned(bookingId, userId);
-  if (Date.now() - booking.createdAt.getTime() > 10 * 60 * 1000) fail("Bus itinerary has expired; search and select the bus again");
+  checkHold(booking);
   if (booking.paymentStatus === "order_created" && booking.razorpayOrderId) {
     return { ...(await state(booking)), checkout: { keyId: process.env.RAZORPAY_KEY_ID, orderId: booking.razorpayOrderId, amount: minorUnits(booking.customerAmount), currency: "INR" } };
   }
   if (booking.paymentStatus !== "unpaid") fail("Bus payment order is already being processed");
 
+  if (booking.couponCode) {
+    const offers = await getBusCouponOffers(booking.seatFareBeforeCoupon);
+    const offer = offers.find(({ code }) => code === booking.couponCode);
+    if (offer?.discount !== booking.couponDiscount) {
+      fail("Coupon pricing changed; apply an available coupon or remove the coupon before paying");
+    }
+  }
+
   const claimed = await BusBooking.findOneAndUpdate(
-    { _id: booking._id, userId, paymentStatus: "unpaid", supplierStatus: "not_started" },
+    {
+      _id: booking._id, userId, paymentStatus: "unpaid", supplierStatus: "not_started",
+      createdAt: { $gte: new Date(Date.now() - holdWindowMs) },
+      updatedAt: booking.updatedAt,
+      couponCode: booking.couponCode ?? null,
+      customerAmount: booking.customerAmount,
+    },
     { $set: { paymentStatus: "order_creating" } },
     { returnDocument: "after" },
   );

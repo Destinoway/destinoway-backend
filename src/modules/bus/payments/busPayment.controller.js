@@ -4,14 +4,30 @@ import { sendSuccess } from "../../../utils/response/ApiResponse.js";
 import {
   cancelBusBooking,
   createBusPaymentOrder,
+  getBusBookingCoupons,
   getBusPaymentStatus,
   handleBusPaymentCapturedWebhook,
   handleBusRefundProcessedWebhook,
   reconcileBusPayment,
+  updateBusBookingCoupon,
   verifyBusPayment,
 } from "./busPayment.service.js";
 
 const badRequest = (res, message) => res.status(400).json({ success: false, message, data: null, meta: null });
+
+export const getBusBookingCouponsController = asyncHandler(async (req, res) => {
+  const result = await getBusBookingCoupons({ bookingId: req.params.bookingId, userId: req.user._id });
+  return sendSuccess(res, "Bus coupon offers fetched", result);
+});
+
+export const updateBusBookingCouponController = asyncHandler(async (req, res) => {
+  const result = await updateBusBookingCoupon({
+    bookingId: req.params.bookingId,
+    userId: req.user._id,
+    couponCode: req.body?.couponCode,
+  });
+  return sendSuccess(res, "Bus coupon updated", result);
+});
 
 export const createBusPaymentOrderController = asyncHandler(async (req, res) => {
   const result = await createBusPaymentOrder({ bookingId: req.params.bookingId, userId: req.user._id });

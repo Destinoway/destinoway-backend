@@ -22,6 +22,7 @@ const couponSchema = new mongoose.Schema(
       required: true,
     },
     discountValue: { type: Number, required: true, min: 0 },
+    maxDiscountAmount: { type: Number, min: 0 },
     image: { type: String, required: true },
     minAmount: { type: Number, default: 0, min: 0 },
     maxDiscountPercentOfServiceTax: { type: Number, default: 70, min: 0 },

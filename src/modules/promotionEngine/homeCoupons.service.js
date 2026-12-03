@@ -12,6 +12,28 @@ export const getHomeCouponsService = async (query = {}) => {
   if (query.isActive !== undefined) filter.isActive = query.isActive === "true";
   if (query.module) filter.applicableModules = query.module;
   if (query.search) filter.code = { $regex: String(query.search).trim(), $options: "i" };
+  if (query.module === "bus") {
+    const now = new Date();
+    // Evaluate bus coupon validity on every request.
+    const busFilter = {
+      ...filter,
+      isActive: true,
+      usageLimit: null,
+      "validity.startDate": { $lte: now },
+      "validity.endDate": { $gte: now },
+      $or: [{ expiresAt: null }, { expiresAt: { $gte: now } }],
+    };
+    const [coupons, total] = await Promise.all([
+      Coupon.find(busFilter)
+        .select("code title image discountType discountValue maxDiscountAmount minAmount validity")
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Coupon.countDocuments(busFilter),
+    ]);
+    return { data: { coupons, pagination: { page, limit, total, pages: Math.ceil(total / limit) } }, cacheHit: false };
+  }
 
   const key = JSON.stringify({ page, limit, filter });
   const cached = cache.get(key);
