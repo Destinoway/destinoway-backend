@@ -4,9 +4,11 @@ import { createHash } from "node:crypto";
 import twilio from "twilio";
 import MobileVerificationProof from "../src/modules/internalIdentity/mobileVerificationProof.model.js";
 import {
+  sendOTP,
   createVerifyCaptainRegistrationOTPHandler,
 } from "../src/modules/auth/customer-auth/otp/otp.controller.js";
 import {
+  sendOTPService,
   verifyCaptainRegistrationMobile,
   verifyOTPForRequest,
   verifyOTPService,
@@ -118,6 +120,62 @@ const createProtection = ({
 const verify = (protection, mobile, code, countryCode = "+91", ip = "203.0.113.10") =>
   verifyOTPService(mobile, code, countryCode, ip, protection);
 
+test("DEV OTP send preserves the existing success response without returning the code", async (t) => {
+  setDevTestOtpEnvironment(t);
+  const requests = mockTwilioRequests(t, twilioApprovalForCode());
+  const response = await new Promise((resolve, reject) => {
+    sendOTP(
+      {
+        body: { mobile: "9876543210", mobileCountryCode: "+91" },
+      },
+      {
+        status(statusCode) {
+          this.statusCode = statusCode;
+          return this;
+        },
+        json(body) {
+          resolve({ status: this.statusCode, body });
+          return body;
+        },
+      },
+      reject,
+    );
+  });
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: {
+      success: true,
+      message: "OTP sent successfully",
+      data: null,
+      meta: null,
+    },
+  });
+  assert.equal(JSON.stringify(response.body).includes("998371"), false);
+  assert.equal(requests.length, 0);
+});
+
+test("allowlisted DEV mobile send skips Twilio and does not expose the test OTP", async (t) => {
+  setDevTestOtpEnvironment(t);
+  const requests = mockTwilioRequests(t, twilioApprovalForCode());
+
+  const result = await sendOTPService("9876543210", "+91");
+
+  assert.deepEqual(result, { status: "pending" });
+  assert.equal(JSON.stringify(result).includes("998371"), false);
+  assert.equal(requests.length, 0);
+});
+
+test("non-allowlisted DEV mobile send continues through Twilio", async (t) => {
+  setDevTestOtpEnvironment(t);
+  const requests = mockTwilioRequests(t, twilioApprovalForCode());
+
+  await sendOTPService("9876543211", "+91");
+
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].data.To, "+919876543211");
+});
+
 test("DEV fixed OTP succeeds only for its configured allowlisted mobile", async (t) => {
   setDevTestOtpEnvironment(t);
   const protection = createProtection();
@@ -217,6 +275,10 @@ test("enabled test OTP rejects UAT, production, and unknown application environm
     else process.env.APP_ENV = environment;
     await assert.rejects(
       verify(protection, "9876543210", "998371"),
+      { statusCode: 503 },
+    );
+    await assert.rejects(
+      sendOTPService("9876543210", "+91"),
       { statusCode: 503 },
     );
   }
