@@ -28,7 +28,7 @@ test("phone normalization preserves national numbers and validates calling codes
 });
 
 test("OTP send and verify pass the selected country code through to Twilio", async (t) => {
-  const env = { TWILIO_ACCOUNT_SID: `AC${"a".repeat(32)}`, TWILIO_AUTH_TOKEN: "test-token", TWILIO_VERIFY_SERVICE_SID: `VA${"b".repeat(32)}` };
+  const env = { DEV_TEST_OTP_ENABLED: "false", TWILIO_ACCOUNT_SID: `AC${"a".repeat(32)}`, TWILIO_AUTH_TOKEN: "test-token", TWILIO_VERIFY_SERVICE_SID: `VA${"b".repeat(32)}` };
   const before = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
   t.after(() => { for (const [key, value] of Object.entries(before)) value === undefined ? delete process.env[key] : process.env[key] = value; });

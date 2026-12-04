@@ -42,8 +42,19 @@ const getDevTestOtpConfig = () => {
   return { code, allowedMobiles };
 };
 
+const getNormalizedMobile = (phone) =>
+  `${phone.mobileCountryCode}${phone.mobile}`;
+
+const isDevTestOtpAllowedMobile = (phone, config) =>
+  Boolean(config?.allowedMobiles.includes(getNormalizedMobile(phone)));
+
 export const sendOTPService = async (mobile, countryCode) => {
   const phone = parseMobileNumber(mobile, countryCode);
+  const devTestOtpConfig = getDevTestOtpConfig();
+
+  if (isDevTestOtpAllowedMobile(phone, devTestOtpConfig)) {
+    return { status: "pending" };
+  }
 
   return startTwilioVerification(phone.mobile, phone.mobileCountryCode);
 };
@@ -57,15 +68,13 @@ export const verifyOTPService = async (
 ) => {
   const phone = parseMobileNumber(mobile, countryCode);
   const devTestOtpConfig = getDevTestOtpConfig();
-  const normalizedMobile = `${phone.mobileCountryCode}${phone.mobile}`;
   const mockCandidate = Boolean(
-    devTestOtpConfig &&
-      devTestOtpConfig.allowedMobiles.includes(normalizedMobile) &&
+    isDevTestOtpAllowedMobile(phone, devTestOtpConfig) &&
       String(otp) === devTestOtpConfig.code,
   );
 
   return verificationProtection({
-    mobile: normalizedMobile,
+    mobile: getNormalizedMobile(phone),
     clientIp,
     mockCandidate,
     verify: () =>

@@ -10,7 +10,7 @@ All mobile OTP verification paths use `verifyOTPService`:
 - Captain registration proof: `POST /api/v1/customer/auth/otp/verify-captain-registration`
 - Customer profile mobile verification: `POST /api/v1/customer/profile/mobile/verify`
 
-`POST /api/v1/customer/auth/otp/send` continues to use Twilio. A verification uses the fixed code only if `APP_ENV=DEV`, the feature flag is enabled, the configured mobile allowlist contains the normalized E.164 number, and the submitted code exactly matches `DEV_TEST_OTP_CODE`. Otherwise verification goes to the existing Twilio Verify service. There is no Twilio-to-mock fallback on errors.
+`POST /api/v1/customer/auth/otp/send` returns its existing success response without sending an SMS when test OTP is enabled in `APP_ENV=DEV` and the normalized E.164 mobile is allowlisted. It does not return the OTP. Non-allowlisted numbers and requests with test OTP disabled continue through Twilio. A verification uses the fixed code only if `APP_ENV=DEV`, the feature flag is enabled, the configured mobile allowlist contains the normalized E.164 number, and the submitted code exactly matches `DEV_TEST_OTP_CODE`. Otherwise verification goes to the existing Twilio Verify service. There is no Twilio-to-mock fallback on errors.
 
 ## Limits and Lockout Policy
 
@@ -74,4 +74,4 @@ Set `DEV_TEST_OTP_ENABLED=false` (or remove the variable) and restart/redeploy t
 
 ## Twilio Compatibility
 
-The Twilio Verify implementation, credentials, request payloads, and OTP send behavior are unchanged. All non-mock verification requests still call the existing `checkTwilioVerification`; provider errors and 429 responses retain their current handling. The application limiter is an additional outer control and does not weaken Twilio's own limits.
+The Twilio Verify implementation, credentials, and request payloads are unchanged. Non-allowlisted or disabled-mode OTP sends still use the existing Twilio verification-start call, and non-mock verification requests still call `checkTwilioVerification`; provider errors and 429 responses retain their current handling. The application limiter is an additional outer control and does not weaken Twilio's own limits.
