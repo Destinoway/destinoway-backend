@@ -6,7 +6,12 @@ import User from "../src/modules/user/user.model.js";
 import UserActorAssignment from "../src/modules/user/userActorAssignment.model.js";
 import CaptainIdentityRegistrationAudit from "../src/modules/internalIdentity/captainIdentityRegistration.model.js";
 import MobileVerificationProof from "../src/modules/internalIdentity/mobileVerificationProof.model.js";
-import { issueCaptainRegistrationMobileProof } from "../src/modules/auth/customer-auth/otp/otp.service.js";
+import {
+  issueCaptainRegistrationMobileProof,
+  verifyCaptainRegistrationMobile,
+} from "../src/modules/auth/customer-auth/otp/otp.service.js";
+import { createOtpVerificationProtection } from "../src/modules/auth/customer-auth/otp/otpVerificationAbuseProtection.js";
+import { createOtpAbuseTestStore } from "./helpers/otp-abuse-test-store.js";
 import captainIdentityRoutes from "../src/modules/internalIdentity/captainIdentityRegistration.routes.js";
 
 const CAB_TOKEN = "abcdef0123456789".repeat(4);
@@ -223,6 +228,9 @@ const seedStore = (t, initialUsers = []) => {
   t.mock.method(UserActorAssignment, "findOne", async () => {
     throw new Error("Registration must not read or create actor assignments");
   });
+  t.mock.method(UserActorAssignment, "create", async () => {
+    throw new Error("Registration must not read or create actor assignments");
+  });
 
   return { users, events, assignments };
 };
@@ -280,6 +288,91 @@ test("reuses an existing verified mobile identity", async (t) => {
   assert.equal(result.body.data.identityCreated, false);
   assert.equal(result.body.data.existingIdentity, true);
   assert.equal(result.body.data.actorStatus, "not_assigned");
+});
+
+test("DEV Captain registration reuses an existing Customer identity and preserves its actor assignment", async (t) => {
+  process.env.CAB_INTERNAL_SERVICE_TOKEN = CAB_TOKEN;
+  const otpEnvironment = [
+    "APP_ENV",
+    "DEV_TEST_OTP_ENABLED",
+    "DEV_TEST_OTP_CODE",
+    "DEV_TEST_OTP_ALLOWED_MOBILES",
+  ];
+  const previousOtpEnvironment = Object.fromEntries(
+    otpEnvironment.map((key) => [key, process.env[key]]),
+  );
+  process.env.APP_ENV = "DEV";
+  process.env.DEV_TEST_OTP_ENABLED = "true";
+  process.env.DEV_TEST_OTP_CODE = "998371";
+  process.env.DEV_TEST_OTP_ALLOWED_MOBILES = "+919983717481";
+  t.after(() => {
+    restoreCabToken();
+    for (const [key, value] of Object.entries(previousOtpEnvironment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const store = seedStore(t, [{
+    _id: new mongoose.Types.ObjectId(USER_ID),
+    mobile: "9983717481",
+    mobileCountryCode: "+91",
+    isMobileVerified: true,
+    isActive: true,
+    type: "customer",
+  }]);
+  const customerAssignment = {
+    userId: USER_ID,
+    actorType: "customer",
+    status: "active",
+    grantSource: "customer-auth",
+  };
+  store.assignments.set(`${USER_ID}:customer`, customerAssignment);
+  const assignmentBeforeRegistration = [...store.assignments.entries()];
+  const verificationProtection = createOtpVerificationProtection({
+    store: createOtpAbuseTestStore(),
+    policy: {
+      maxFailedAttempts: 5,
+      maxRequestsPerMobile: 10,
+      maxRequestsPerIp: 20,
+      windowSeconds: 900,
+      lockoutSeconds: 900,
+      lockTtlSeconds: 900,
+      mockConsumptionTtlSeconds: 900,
+      hashSecret: "test-key-material-".padEnd(32, "x"),
+    },
+  });
+  const proof = await verifyCaptainRegistrationMobile(
+    "9983717481",
+    "998371",
+    "+91",
+    "203.0.113.10",
+    verificationProtection,
+  );
+  assert.equal(proof.expiresInSeconds, 600);
+
+  const body = baseBody({
+    applicationReference: "existing-customer-captain-app",
+    requestKey: "existing-customer-captain-request",
+    mobile: "9983717481",
+    mobileVerificationProof: proof.mobileVerificationProof,
+  });
+  const first = await callRoute(body, CAB_TOKEN);
+  const retry = await callRoute(body, CAB_TOKEN);
+
+  assert.equal(first.status, 200);
+  assert.equal(first.body.data.globalUserId, USER_ID);
+  assert.equal(first.body.data.identityCreated, false);
+  assert.equal(first.body.data.existingIdentity, true);
+  assert.equal(first.body.data.actorStatus, "not_assigned");
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.data.globalUserId, USER_ID);
+  assert.equal(store.users.size, 1);
+  assert.equal(store.events.size, 1);
+  assert.equal(store.users.get(USER_ID).type, "customer");
+  assert.equal(store.users.get(USER_ID).isMobileVerified, true);
+  assert.deepEqual([...store.assignments.entries()], assignmentBeforeRegistration);
+  assert.equal(store.assignments.has(`${USER_ID}:captain`), false);
 });
 
 test("reuses an existing verified email identity", async (t) => {
