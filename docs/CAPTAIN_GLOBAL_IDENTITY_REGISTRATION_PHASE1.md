@@ -38,12 +38,12 @@ Authentication reuses the dedicated Cab credential boundary from [cabServiceAuth
 
 ## Mobile OTP Verification Contract
 
-Mandatory Captain mobile verification is performed by Main Backend using the existing Twilio Verify mechanism.
+Mandatory Captain mobile verification is performed by Main Backend using the existing Twilio Verify mechanism. A temporary DEV-only fixed test OTP can be enabled for an explicit allowlist, as described below.
 
 1. `POST /api/v1/customer/auth/otp/send`
    - Existing OTP send endpoint.
 2. `POST /api/v1/customer/auth/otp/verify-captain-registration`
-   - Verifies the OTP through `checkTwilioVerification`.
+   - Verifies the OTP through the shared Main Backend verification service.
    - Returns a short-lived, 64-character, 32-byte random mobile verification proof.
 
 Example proof response:
@@ -57,7 +57,7 @@ Example proof response:
 
 The registration endpoint requires `mobileVerificationProof`. The proof is:
 
-- issued only after server-side Twilio verification succeeds
+- issued only after server-side OTP verification succeeds
 - bound by SHA-256 to normalized country code plus mobile
 - valid for ten minutes
 - stored by hash, not plaintext
@@ -66,6 +66,33 @@ The registration endpoint requires `mobileVerificationProof`. The proof is:
 - rejected for a different `requestKey`
 
 The public Captain registration OTP endpoint does not call `findOrCreateAndMergeUser` and does not create a Customer or Captain actor assignment.
+
+### Temporary DEV Test OTP
+
+The shared mobile verification service supports a temporary test code only when all of the following are true:
+
+- `APP_ENV=DEV` is explicitly set.
+- `DEV_TEST_OTP_ENABLED=true`.
+- `DEV_TEST_OTP_CODE=998371` is configured.
+- The normalized mobile is in `DEV_TEST_OTP_ALLOWED_MOBILES`, a comma-separated list of E.164 numbers (for example `+919876543210`).
+- The submitted code exactly matches the configured code.
+
+Configuration example (set only in the DEV server's deployment configuration; this document does not activate it):
+
+```text
+APP_ENV=DEV
+DEV_TEST_OTP_ENABLED=true
+DEV_TEST_OTP_CODE=998371
+DEV_TEST_OTP_ALLOWED_MOBILES=+919876543210
+```
+
+The feature flag defaults to disabled. Enabling it with `APP_ENV` missing or set to UAT, Production, or any unknown environment fails with a configuration error. Missing or invalid code/allowlist configuration also fails closed. For a wrong code or a mobile outside the allowlist, the request continues through the unchanged Twilio Verify check; Twilio errors, rate limits, and provider expiry behavior remain in effect. Sending OTPs still uses Twilio.
+
+OTP abuse protection is now applied before both Twilio and mock verification. It uses shared Redis-backed rolling request limits, failed-attempt tracking, a temporary lockout, and a per-mobile distributed verification lease. The fixed code can be consumed once per mobile for the configured consumption TTL (15 minutes by default). See [CAPTAIN_REGISTRATION_DEV_MOCK_OTP.md](./CAPTAIN_REGISTRATION_DEV_MOCK_OTP.md) for all required storage, key, and limit settings.
+
+The application returns a generic invalid/expired response for failed verification and a generic 429 response for rate limits, lockouts, or concurrent checks. OTPs are not stored or logged. Captain proof issuance remains downstream of successful verification; the existing mobile/country binding, 10-minute expiry, hashing, single-use consumption, and actor non-assignment behavior are unchanged.
+
+Customer mobile login, Captain registration proof verification, and customer-profile mobile verification all call the shared Main Backend `verifyOTPService`. Hotel and Bus modules in this repository have no separate mobile OTP verification handlers. No Cab Backend source is present in this repository to inspect; external modules benefit only if they call the shared Main Backend verification endpoint. Email OTP uses a separate in-memory service and is not affected.
 
 ## Request Contract
 

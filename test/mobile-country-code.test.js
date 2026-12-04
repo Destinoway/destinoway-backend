@@ -38,7 +38,13 @@ test("OTP send and verify pass the selected country code through to Twilio", asy
     return { statusCode: 200, body: { status: options.uri.includes("VerificationCheck") ? "approved" : "pending" } };
   });
   await sendOTPService("7700900123", "+44");
-  await verifyOTPService("7700900123", "123456", "+44");
+  await verifyOTPService(
+    "7700900123",
+    "123456",
+    "+44",
+    "203.0.113.10",
+    async ({ verify }) => verify(),
+  );
   assert.equal(requests.length, 2);
   assert.equal(requests[0].data.To, "+447700900123");
   assert.equal(requests[1].data.To, "+447700900123");
