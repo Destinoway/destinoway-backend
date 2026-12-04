@@ -428,6 +428,50 @@ test("per-IP request limit applies across mobile numbers", async (t) => {
   assert.equal(requests.length, 2);
 });
 
+test("isolated mock load exercise accepts the configured DEV test volume", async (t) => {
+  setDevTestOtpEnvironment(t);
+  const requestsPerMobile = createProtection({
+    policy: {
+      maxRequestsPerMobile: 50,
+      maxRequestsPerIp: 100,
+    },
+  });
+  const mobileRequests = mockTwilioRequests(t, twilioApprovalForCode("123456"));
+
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    await verify(requestsPerMobile, "9876543210", "123456");
+  }
+  await assert.rejects(
+    verify(requestsPerMobile, "9876543210", "123456"),
+    { statusCode: 429 },
+  );
+  assert.equal(mobileRequests.length, 50);
+
+  const requestsPerIp = createProtection({
+    policy: {
+      maxRequestsPerMobile: 50,
+      maxRequestsPerIp: 100,
+    },
+  });
+  const ipRequests = mockTwilioRequests(t, twilioApprovalForCode("123456"));
+  const clientIp = "203.0.113.11";
+
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    await verify(
+      requestsPerIp,
+      String(9876543000 + attempt),
+      "123456",
+      "+91",
+      clientIp,
+    );
+  }
+  await assert.rejects(
+    verify(requestsPerIp, "9876543100", "123456", "+91", clientIp),
+    { statusCode: 429 },
+  );
+  assert.equal(ipRequests.length, 100);
+});
+
 test("per-IP request limit is shared by mock and Twilio verification", async (t) => {
   setDevTestOtpEnvironment(t);
   const protection = createProtection({ policy: { maxRequestsPerIp: 1 } });
