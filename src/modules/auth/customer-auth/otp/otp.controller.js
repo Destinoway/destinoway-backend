@@ -7,9 +7,9 @@ import {
 
 import { findOrCreateAndMergeUser } from "../auth.service.js";
 import {
-  issueCaptainRegistrationMobileProof,
   sendOTPService,
-  verifyOTPService,
+  verifyCaptainRegistrationMobile,
+  verifyOTPForRequest,
 } from "./otp.service.js";
 import { createUserSession } from "../../session.service.js";
 
@@ -25,29 +25,36 @@ export const sendOTP = asyncHandler(async (req, res) => {
   return sendSuccess(res, "OTP sent successfully");
 });
 
-export const verifyCaptainRegistrationOTP = asyncHandler(async (req, res) => {
-  const { mobile, mobileCountryCode } = parseMobileNumber(
-    req.body.mobile,
-    req.body.mobileCountryCode,
-  );
-  const otp = String(req.body.otp || "");
+export const createVerifyCaptainRegistrationOTPHandler = (
+  verifyMobile = verifyCaptainRegistrationMobile,
+) =>
+  asyncHandler(async (req, res) => {
+    const { mobile, mobileCountryCode } = parseMobileNumber(
+      req.body.mobile,
+      req.body.mobileCountryCode,
+    );
+    const otp = String(req.body.otp || "");
 
-  if (!mobile || !otp) {
-    return sendError(res, "Invalid mobile or OTP", 400);
-  }
+    if (!mobile || !otp) {
+      return sendError(res, "Invalid mobile or OTP", 400);
+    }
 
-  await verifyOTPService(mobile, otp, mobileCountryCode);
-  const proof = await issueCaptainRegistrationMobileProof(
-    mobile,
-    mobileCountryCode,
-  );
+    const proof = await verifyMobile(
+      mobile,
+      otp,
+      mobileCountryCode,
+      req.ip,
+    );
 
-  return sendSuccess(
-    res,
-    "Mobile verified for Captain registration",
-    proof,
-  );
-});
+    return sendSuccess(
+      res,
+      "Mobile verified for Captain registration",
+      proof,
+    );
+  });
+
+export const verifyCaptainRegistrationOTP =
+  createVerifyCaptainRegistrationOTPHandler();
 
 export const verifyOTP = asyncHandler(async (req, res) => {
   const { mobile, mobileCountryCode } = parseMobileNumber(req.body.mobile, req.body.mobileCountryCode);
@@ -57,7 +64,7 @@ export const verifyOTP = asyncHandler(async (req, res) => {
     return sendError(res, "Invalid mobile or OTP", 400);
   }
 
-  await verifyOTPService(mobile, otp, mobileCountryCode);
+  await verifyOTPForRequest(req, mobile, otp, mobileCountryCode);
 
   const user = await findOrCreateAndMergeUser({
     mobile,

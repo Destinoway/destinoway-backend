@@ -11,7 +11,7 @@ import {
 } from "./profile.service.js";
 
 import { parseMobileNumber } from "../../../../utils/mobileNumber.js";
-import { verifyOTPService } from "../otp/otp.service.js";
+import { verifyOTPForRequest } from "../otp/otp.service.js";
 import User from "../../../user/user.model.js";
 import { verifyOtp } from "../shared/otp/otp.core.js";
 
@@ -77,7 +77,7 @@ export const verifyProfileMobile = asyncHandler(async (req, res) => {
     return sendError(res, "Mobile & OTP required", 400);
   }
 
-  await verifyOTPService(mobile, otp, mobileCountryCode);
+  await verifyOTPForRequest(req, mobile, otp, mobileCountryCode);
 
   const user = await User.findById(req.user._id);
   if (!user) return sendError(res, "User not found", 404);
