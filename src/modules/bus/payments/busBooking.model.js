@@ -22,7 +22,7 @@ const busBookingSchema = new mongoose.Schema({
     }, { _id: false }),
     default: null,
   },
-  seatTickets: [{ _id: false, seatName: String, ticketNumber: String }],
+  seatTickets: [{ _id: false, seatName: String, ticketNumber: String, gender: String }],
   buid: { type: String, required: true },
   duid: { type: String, required: true },
   passenger: { type: mongoose.Schema.Types.Mixed, required: true },

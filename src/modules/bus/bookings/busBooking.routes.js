@@ -69,22 +69,24 @@ const getBooking = async (req, res, filter, includePaymentDetails = false) => {
 
   const details = await summary(booking);
   const passengers = Array.isArray(booking.passenger) ? booking.passenger : [booking.passenger];
-  const ticketBySeat = new Map((booking.seatTickets ?? []).map((ticket) => [ticket.seatName, ticket.ticketNumber]));
+  const ticketBySeat = new Map((booking.seatTickets ?? []).map((ticket) => [ticket.seatName, ticket]));
 
   return sendSuccess(res, "Bus booking fetched", {
     ...details,
     busServiceId: booking.busServiceId,
     boardingPointId: booking.buid,
     droppingPointId: booking.duid,
-    passengers: passengers.map(({ title, firstName, lastName, age }, index) => {
+    passengers: passengers.map(({ title, firstName, lastName, age, gender }, index) => {
       const seatName = details.seatNames[index];
+      const ticket = ticketBySeat.get(seatName);
       return {
         title,
         firstName,
         lastName,
         age,
+        gender: (typeof gender === "string" && gender.trim()) || ticket?.gender || null,
         seatName,
-        ticketNumber: ticketBySeat.get(seatName) ?? (details.seatNames.length === 1 ? details.ticketNumber : null),
+        ticketNumber: ticket?.ticketNumber ?? (details.seatNames.length === 1 ? details.ticketNumber : null),
       };
     }),
     contact: { email: booking.contact?.email, phone: booking.contact?.phone },
