@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import Razorpay from "razorpay";
 import BusBooking from "./busBooking.model.js";
 import { busCouponPricing, getBusCouponOffers } from "./busCoupons.js";
+import { busMinorUnits as minorUnits } from "../busPricing.js";
 import { startAkbarBusPay } from "./adapters/akbar/startPay.api.js";
 import { getAkbarBookedBusItinerary } from "./adapters/akbar/getBusItinerary.api.js";
 
@@ -20,7 +21,6 @@ const gateway = () => {
   return new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
 };
 
-const minorUnits = (amount) => Math.round(Number(amount) * 100);
 const state = async (booking) => ({
   bookingId: await ensureBusBookingRefNo(booking),
   busServiceId: booking.busServiceId,
@@ -56,7 +56,7 @@ export const getBusBookingCoupons = async ({ bookingId, userId }) => {
   const availableCoupons = booking.paymentStatus === "unpaid" &&
     booking.supplierStatus === "not_started" &&
     Date.now() - booking.createdAt.getTime() <= holdWindowMs
-    ? await getBusCouponOffers(pricing.seatFareBeforeCoupon)
+    ? await getBusCouponOffers(booking)
     : [];
   return { ...pricing, availableCoupons };
 };
@@ -71,7 +71,7 @@ export const updateBusBookingCoupon = async ({ bookingId, userId, couponCode }) 
     fail("Coupon cannot be changed after payment processing starts");
   }
   const { seatFareBeforeCoupon } = busCouponPricing(booking);
-  const availableCoupons = await getBusCouponOffers(seatFareBeforeCoupon);
+  const availableCoupons = await getBusCouponOffers(booking);
   const coupon = couponCode === null
     ? null
     : availableCoupons.find(({ code }) => code === couponCode.trim().toUpperCase());
@@ -107,7 +107,7 @@ export const createBusPaymentOrder = async ({ bookingId, userId }) => {
   if (booking.paymentStatus !== "unpaid") fail("Bus payment order is already being processed");
 
   if (booking.couponCode) {
-    const offers = await getBusCouponOffers(booking.seatFareBeforeCoupon);
+    const offers = await getBusCouponOffers(booking);
     const offer = offers.find(({ code }) => code === booking.couponCode);
     if (offer?.discount !== booking.couponDiscount) {
       fail("Coupon pricing changed; apply an available coupon or remove the coupon before paying");
