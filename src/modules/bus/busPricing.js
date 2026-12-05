@@ -1,3 +1,5 @@
+import BusMarkup, { busMarkupSettingsId } from "./busMarkup.model.js";
+
 export const busMinorUnits = (amount) => Math.round(Number(amount) * 100);
 
 const readRate = (name, fallback) => {
@@ -8,13 +10,20 @@ const readRate = (name, fallback) => {
   return value;
 };
 
-export const getBusPricingRates = () => ({
-  flatMarkup: readRate("BUS_MARKUP_FLAT_INR", 0),
-  markupPercent: readRate("BUS_MARKUP_PERCENT", 0),
+export const getBusMarkup = async (settings) => {
+  const markup = settings ?? await BusMarkup.findById(busMarkupSettingsId).lean();
+  return {
+    flatMarkup: markup?.flatMarkup ?? readRate("BUS_MARKUP_FLAT_INR", 0),
+    markupPercent: markup?.markupPercent ?? readRate("BUS_MARKUP_PERCENT", 0),
+  };
+};
+
+export const getBusPricingRates = async () => ({
+  ...await getBusMarkup(),
   gstPercent: readRate("BUS_GST_PERCENT", 5),
 });
 
-export const quoteBusSeats = (seats, rates = getBusPricingRates()) => {
+export const quoteBusSeats = (seats, rates) => {
   let ticketFareInPaise = 0;
   let markupInPaise = 0;
   for (const seat of seats) {

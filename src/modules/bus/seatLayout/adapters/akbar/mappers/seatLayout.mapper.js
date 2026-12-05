@@ -1,4 +1,4 @@
-import { getBusPricingRates, quoteBusSeats } from "../../../../busPricing.js";
+import { quoteBusSeats } from "../../../../busPricing.js";
 
 const mapPoint = (point) => ({
   name: point.name,
@@ -10,7 +10,7 @@ const mapPoint = (point) => ({
   duid: point.duid,
 });
 
-export const mapAkbarSeatLayout = (response, rates = getBusPricingRates()) => ({
+export const mapAkbarSeatLayout = (response, rates) => ({
   tui: response.tui,
   totalNoofRows: response.totalNoofRows,
   totalNoofColumns: response.totalNoofColumns,

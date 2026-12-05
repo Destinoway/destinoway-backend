@@ -21,6 +21,7 @@ import currencyRoutes from "./modules/currencyConverter/currency.route.js";
 import hotelSearch from "./modules/hotel/hotel/hotelSearch/routes/hotelSearch.routes.js";
 import busRoutes from "./modules/bus/bus.routes.js";
 import { adminBusBookingRoutes } from "./modules/bus/bookings/busBooking.routes.js";
+import adminBusMarkupRoutes from "./modules/bus/busMarkup.routes.js";
 import { adminPopularBusRoutes } from "./modules/bus/popularRoutes/popularRoute.routes.js";
 //import dashboardhotelsearch from "./modules/dashboardHotels/hotel.routes.js";
 import masterRoutes from "./modules/master-data/masterData.routes.js";
@@ -126,6 +127,7 @@ app.use("/api/v1/hotel-payments", hotelPaymentRoutes);
 app.use("/api/v1/payment-gateways", paymentGatewayRoutes);
 app.use("/api/v1/admin", adminHotelBookingRoutes);
 app.use("/api/v1/admin/bus-bookings", adminBusBookingRoutes);
+app.use("/api/v1/admin/bus-markup", adminBusMarkupRoutes);
 app.use("/api/v1/admin/bus/popular-routes", adminPopularBusRoutes);
 
 app.use("/api/v1/masterData", masterRoutes);
