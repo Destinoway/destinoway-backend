@@ -6,6 +6,7 @@ import { createAkbarTravelItinerary } from "./adapters/akbar/api/travelItinerary
 import { mapAkbarTravelItinerary } from "./adapters/akbar/mappers/travelItinerary.mapper.js";
 import BusBooking from "../payments/busBooking.model.js";
 import { busCouponPricing, getBusCouponOffers } from "../payments/busCoupons.js";
+import { busMinorUnits, quoteBusSeats } from "../busPricing.js";
 
 const fail = (message, statusCode = 409) => {
   const error = new Error(message);
@@ -45,12 +46,12 @@ export const createBusTravelItineraryService = async ({ tui, busServiceId, seatN
   };
   const netFare = totalFare("netFare");
   const grossFare = totalFare("grossFare");
-  const seatFareBeforeCoupon = totalFare("customerFare");
-  const availableCoupons = await getBusCouponOffers(seatFareBeforeCoupon);
+  const pricing = quoteBusSeats(seats);
+  const availableCoupons = await getBusCouponOffers(pricing);
   const autoCoupon = availableCoupons.reduce((best, coupon) =>
     coupon.isAutoApply && coupon.discount > (best?.discount ?? 0) ? coupon : best, null);
   const couponDiscount = autoCoupon?.discount ?? 0;
-  const customerAmount = (Math.round(seatFareBeforeCoupon * 100) - Math.round(couponDiscount * 100)) / 100;
+  const customerAmount = (busMinorUnits(pricing.seatFareBeforeCoupon) - busMinorUnits(couponDiscount)) / 100;
 
   const body = {
     TUI: tui,
@@ -150,7 +151,7 @@ export const createBusTravelItineraryService = async ({ tui, busServiceId, seatN
     passenger: multiplePassengers ? passengers : passengers[0],
     contact,
     customerAmount,
-    seatFareBeforeCoupon,
+    ...pricing,
     couponCode: autoCoupon?.code ?? null,
     couponDiscount,
     supplierNetAmount: netFare,

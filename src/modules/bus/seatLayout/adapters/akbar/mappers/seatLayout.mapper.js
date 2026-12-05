@@ -1,3 +1,5 @@
+import { getBusPricingRates, quoteBusSeats } from "../../../../busPricing.js";
+
 const mapPoint = (point) => ({
   name: point.name,
   time: point.time,
@@ -8,7 +10,7 @@ const mapPoint = (point) => ({
   duid: point.duid,
 });
 
-export const mapAkbarSeatLayout = (response) => ({
+export const mapAkbarSeatLayout = (response, rates = getBusPricingRates()) => ({
   tui: response.tui,
   totalNoofRows: response.totalNoofRows,
   totalNoofColumns: response.totalNoofColumns,
@@ -27,7 +29,9 @@ export const mapAkbarSeatLayout = (response) => ({
     xValue: seat.xValue,
     yValue: seat.yValue,
     zValue: seat.zValue,
-    customerFare: seat.fare?.customerFare,
+    customerFare: seat.isAvailable
+      ? quoteBusSeats([seat], rates).seatFareBeforeCoupon
+      : seat.fare?.customerFare,
   })),
   pickPoints: (response.pickPoints || []).map(mapPoint),
   dropPoints: (response.dropPoints || []).map(mapPoint),
