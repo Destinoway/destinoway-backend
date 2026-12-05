@@ -170,11 +170,16 @@ const reconcileTicket = async (booking) => {
     const ticketsBySeat = new Map(
       passengers
         .filter((passenger) => seatKey(passenger?.seatName) && String(passenger.ticketNumber ?? "").trim())
-        .map((passenger) => [seatKey(passenger.seatName), String(passenger.ticketNumber).trim()]),
+        .map((passenger) => [seatKey(passenger.seatName), passenger]),
     );
     const seatTickets = booking.seatName.split(",").map((name) => {
       const seatName = name.trim();
-      return { seatName, ticketNumber: ticketsBySeat.get(seatKey(seatName)) };
+      const passenger = ticketsBySeat.get(seatKey(seatName));
+      return {
+        seatName,
+        ticketNumber: passenger ? String(passenger.ticketNumber).trim() : undefined,
+        gender: typeof passenger?.gender === "string" ? passenger.gender.trim() || undefined : undefined,
+      };
     });
     if (onward?.bookingReferenceNo && seatTickets.every(({ ticketNumber }) => ticketNumber)) {
       booking.ticketNumber = seatTickets[0].ticketNumber;
