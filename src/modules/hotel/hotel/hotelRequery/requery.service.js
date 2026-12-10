@@ -1,5 +1,6 @@
 import HotelItinerary from "../itinerary/hotelItinerary.model.js";
 import { normalizeHotelDate } from "../utils/hotelDate.js";
+import { hotelRoomImages } from "../utils/hotelRoomImages.js";
 
 const totalStayNights = (stay) => {
   try {
@@ -11,9 +12,46 @@ const totalStayNights = (stay) => {
   }
 };
 
+const bookingRoomDetails = (booking) => {
+  const verified = Array.isArray(booking.verifiedPrice?.roomGroup) ? booking.verifiedPrice.roomGroup : [];
+  const snapshots = Array.isArray(booking.priceVerificationSnapshot?.pricing?.rooms)
+    ? booking.priceVerificationSnapshot.pricing.rooms
+    : [];
+  const priceGroups = Array.isArray(booking.price?.roomGroups) ? booking.price.roomGroups : [];
+  const groupCount = Math.max(verified.length, snapshots.length, priceGroups.length);
+  return Array.from({ length: groupCount }, (_, index) => {
+    const group = verified[index];
+    const snapshot = snapshots[index];
+    const room = group?.room;
+    const savedImages = hotelRoomImages(snapshot?.images);
+    const images = savedImages.length ? savedImages : hotelRoomImages(room?.images);
+    return {
+      roomGroupId: group?.id ?? priceGroups[index]?.roomGroupId ?? null,
+      roomId: room?.id ?? priceGroups[index]?.roomId ?? null,
+      name: snapshot?.name ?? room?.standardRoomName ?? room?.name ?? null,
+      description: snapshot?.description ?? room?.description ?? null,
+      roomCount: snapshot?.roomCount ?? group?.roomCount ?? priceGroups[index]?.roomCount ?? 1,
+      type: room?.type ?? null,
+      area: room?.area ?? null,
+      views: room?.views ?? [],
+      smokingAllowed: room?.smokingAllowed ?? null,
+      beds: snapshot?.beds ?? room?.beds ?? [],
+      facilities: snapshot?.facilities ?? (Array.isArray(room?.facilities) ? room.facilities : [])
+        .map((facility) => typeof facility === "string" ? facility : facility?.name)
+        .filter(Boolean),
+      boardBasis: snapshot?.boardBasis ?? group?.boardBasis?.description ?? null,
+      occupancies: snapshot?.occupancies ?? group?.occupancies ?? [],
+      refundable: snapshot?.refundable ?? group?.refundable ?? null,
+      image: images[0]?.url ?? null,
+      images,
+    };
+  });
+};
+
 const bookingHistoryFields = (booking) => ({
   confirmationNumber: booking.supplierBookingDetails?.confirmationNumber ?? null,
   totalNights: totalStayNights(booking.stay),
+  roomDetails: bookingRoomDetails(booking),
 });
 
 export const getHotelRequeryByUserService = async (

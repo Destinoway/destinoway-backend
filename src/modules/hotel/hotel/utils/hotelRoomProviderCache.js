@@ -1,4 +1,5 @@
 import redisClient from "../../../../config/redis.js";
+import { hotelRoomImages } from "./hotelRoomImages.js";
 
 const ROOM_PROVIDER_TTL = 60 * 60;
 
@@ -64,12 +65,19 @@ const getRoomRecommendationMeta = (data) => {
     recommendations
       .filter(
         (recommendation) =>
-          typeof recommendation?.id === "string" &&
-          typeof recommendation?.isPANRequired === "boolean",
+          typeof recommendation?.id === "string",
       )
       .map((recommendation) => [
         recommendation.id,
-        { isPANRequired: recommendation.isPANRequired },
+        {
+          isPANRequired: recommendation.isPANRequired,
+          roomImages: (Array.isArray(recommendation.roomGroup) ? recommendation.roomGroup : []).flatMap((group) => {
+            const images = hotelRoomImages(group?.room?.images);
+            return images.length
+              ? [{ groupId: group.id, roomId: group.room.id, images }]
+              : [];
+          }),
+        },
       ]),
   );
 };
