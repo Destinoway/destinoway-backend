@@ -1,4 +1,20 @@
 import HotelItinerary from "../itinerary/hotelItinerary.model.js";
+import { normalizeHotelDate } from "../utils/hotelDate.js";
+
+const totalStayNights = (stay) => {
+  try {
+    const checkIn = Date.parse(normalizeHotelDate(stay?.checkIn));
+    const checkOut = Date.parse(normalizeHotelDate(stay?.checkOut));
+    return checkOut >= checkIn ? (checkOut - checkIn) / 86_400_000 : null;
+  } catch {
+    return null;
+  }
+};
+
+const bookingHistoryFields = (booking) => ({
+  confirmationNumber: booking.supplierBookingDetails?.confirmationNumber ?? null,
+  totalNights: totalStayNights(booking.stay),
+});
 
 export const getHotelRequeryByUserService = async (
   userId,
@@ -48,7 +64,7 @@ export const getHotelRequeryByUserService = async (
       checkInDate: booking.stay?.checkIn ?? null,
       checkOutDate: booking.stay?.checkOut ?? null,
       address: booking.hotel?.address ?? null,
-      confirmationNumber: details.confirmationNumber ?? null,
+      ...bookingHistoryFields(booking),
     };
   });
 
@@ -76,5 +92,5 @@ export const getHotelBookingByUserService = async (userId, bookingRefNo) => {
     throw error;
   }
 
-  return booking;
+  return { ...booking, ...bookingHistoryFields(booking) };
 };
