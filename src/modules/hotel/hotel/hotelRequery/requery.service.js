@@ -48,10 +48,31 @@ const bookingRoomDetails = (booking) => {
   });
 };
 
+const bookingGuestCounts = ({ rooms, supplierRooms }) => {
+  let adultCount = null;
+  let childCount = null;
+
+  if (Array.isArray(rooms) && rooms.length && rooms.every((room) =>
+    Array.isArray(room?.adults) && Array.isArray(room?.children))) {
+    adultCount = rooms.reduce((total, room) => total + room.adults.length, 0);
+    childCount = rooms.reduce((total, room) => total + room.children.length, 0);
+  } else if (Array.isArray(supplierRooms) && supplierRooms.length &&
+    supplierRooms.every((room) => Array.isArray(room?.Guests) && room.Guests.length)) {
+    const guests = supplierRooms.flatMap((room) => room.Guests);
+    if (guests.every((guest) => guest?.PaxType === "A" || guest?.PaxType === "C")) {
+      adultCount = guests.filter((guest) => guest.PaxType === "A").length;
+      childCount = guests.length - adultCount;
+    }
+  }
+
+  return { adultCount, childCount, totalOccupancy: adultCount === null ? null : adultCount + childCount };
+};
+
 const bookingHistoryFields = (booking) => ({
   confirmationNumber: booking.supplierBookingDetails?.confirmationNumber ?? null,
   totalNights: totalStayNights(booking.stay),
   roomDetails: bookingRoomDetails(booking),
+  ...bookingGuestCounts(booking),
 });
 
 export const getHotelRequeryByUserService = async (
