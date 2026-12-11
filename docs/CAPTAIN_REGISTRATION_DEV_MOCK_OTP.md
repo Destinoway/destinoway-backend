@@ -28,7 +28,7 @@ The shared limiter runs before both mock and Twilio verification. Defaults are r
 
 Values must be positive integers within implementation bounds; invalid values fail verification closed. The failed-attempt limit is bounded at 1-1,000, each request limit at 1-100,000, and every duration at 1-86,400 seconds. The distributed lease duration has a stricter 60-second minimum. The fifth failed OTP returns the normal invalid/expired response and starts a lockout. Further requests during a lockout, request limit, or concurrent per-mobile verification receive a generic 429 response. Wrong/expired Twilio checks and wrong mock-code submissions count as failures; Twilio 429 and provider/network errors do not count as an incorrect OTP. Request limits still apply to those requests.
 
-Successful verification clears the mobile's failed-attempt state; request-rate windows are not reset. A successful mock OTP is atomically consumed once per normalized mobile for the consumption TTL. Replays are rejected and count as failures. The 10-minute Captain registration proof remains separately hashed, bound to the normalized mobile and country code, and single-use during registration.
+Successful verification clears the mobile's failed-attempt state; request-rate windows are not reset. A successful mock OTP is atomically consumed once per normalized mobile for the consumption TTL. Replays are rejected and count as failures. The one-hour Captain registration proof remains separately hashed, bound to the normalized mobile and country code, and single-use during registration.
 
 ## Shared Storage and Deployment Requirements
 

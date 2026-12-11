@@ -51,7 +51,7 @@ Example proof response:
 ```json
 {
   "mobileVerificationProof": "<64-character random hex proof>",
-  "expiresInSeconds": 600
+  "expiresInSeconds": 3600
 }
 ```
 
@@ -86,7 +86,7 @@ The feature flag defaults to disabled. Enabling it with `APP_ENV` missing or set
 
 OTP abuse protection is now applied before both Twilio and mock verification. It uses shared Redis-backed rolling request limits, failed-attempt tracking, a temporary lockout, and a per-mobile distributed verification lease. The fixed code can be consumed once per mobile for the configured consumption TTL (15 minutes by default). See [CAPTAIN_REGISTRATION_DEV_MOCK_OTP.md](./CAPTAIN_REGISTRATION_DEV_MOCK_OTP.md) for all required storage, key, and limit settings.
 
-The application returns a generic invalid/expired response for failed verification and a generic 429 response for rate limits, lockouts, or concurrent checks. OTPs are not stored or logged. Captain proof issuance remains downstream of successful verification; the existing mobile/country binding, 10-minute expiry, hashing, single-use consumption, and actor non-assignment behavior are unchanged.
+The application returns a generic invalid/expired response for failed verification and a generic 429 response for rate limits, lockouts, or concurrent checks. OTPs are not stored or logged. Captain proof issuance remains downstream of successful verification; the proof remains bound to the mobile and country code, hashed, single-use, and expires after one hour. Actor non-assignment behavior is unchanged.
 
 Customer mobile login, Captain registration proof verification, and customer-profile mobile verification all call the shared Main Backend `verifyOTPService`. Hotel and Bus modules in this repository have no separate mobile OTP verification handlers. No Cab Backend source is present in this repository to inspect; external modules benefit only if they call the shared Main Backend verification endpoint. Email OTP uses a separate in-memory service and is not affected.
 

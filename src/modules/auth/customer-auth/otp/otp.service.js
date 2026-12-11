@@ -10,6 +10,7 @@ import MobileVerificationProof from "../../../internalIdentity/mobileVerificatio
 import { protectOtpVerification } from "./otpVerificationAbuseProtection.js";
 
 const DEV_TEST_OTP_CODE = "123456";
+const CAPTAIN_REGISTRATION_MOBILE_PROOF_TTL_SECONDS = 60 * 60;
 
 const getDevTestOtpConfig = () => {
   if (process.env.DEV_TEST_OTP_ENABLED?.trim().toLowerCase() !== "true") {
@@ -94,12 +95,14 @@ export const issueCaptainRegistrationMobileProof = async (
     proofHash,
     mobileHash,
     mobileCountryCode: phone.mobileCountryCode,
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    expiresAt: new Date(
+      Date.now() + CAPTAIN_REGISTRATION_MOBILE_PROOF_TTL_SECONDS * 1000,
+    ),
   });
 
   return {
     mobileVerificationProof: proof,
-    expiresInSeconds: 10 * 60,
+    expiresInSeconds: CAPTAIN_REGISTRATION_MOBILE_PROOF_TTL_SECONDS,
   };
 };
 

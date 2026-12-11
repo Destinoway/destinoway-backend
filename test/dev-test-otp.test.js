@@ -345,7 +345,7 @@ test("Captain registration fixed OTP issues the existing mobile-bound proof only
   });
 
   assert.equal(result.status, 200);
-  assert.equal(result.body.data.expiresInSeconds, 600);
+  assert.equal(result.body.data.expiresInSeconds, 3600);
   assert.equal(observedIp, "203.0.113.10");
   assert.match(result.body.data.mobileVerificationProof, /^[a-f\d]{64}$/i);
   assert.equal(JSON.stringify(result.body).includes("123456"), false);

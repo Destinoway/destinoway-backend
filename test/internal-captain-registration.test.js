@@ -84,7 +84,7 @@ const seedStore = (t, initialUsers = []) => {
       proofHash: createHash("sha256").update(MOBILE_PROOF).digest("hex"),
       mobileHash: createHash("sha256").update("+919876543210").digest("hex"),
       mobileCountryCode: "+91",
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       consumedAt: null,
       consumedByOperationKey: null,
       save: async () => {},
@@ -345,7 +345,7 @@ test("DEV Captain registration reuses an existing Customer identity and preserve
     "203.0.113.10",
     verificationProtection,
   );
-  assert.equal(proof.expiresInSeconds, 600);
+  assert.equal(proof.expiresInSeconds, 3600);
 
   const body = baseBody({
     applicationReference: "existing-customer-captain-app",
@@ -666,14 +666,17 @@ test("issues a short-lived hashed OTP proof bound to the normalized mobile", asy
     return record;
   });
 
+  const issuedAt = Date.now();
   const proof = await issueCaptainRegistrationMobileProof(
     "9876543210",
     "+91",
   );
 
   assert.match(proof.mobileVerificationProof, /^[a-f\d]{64}$/i);
-  assert.equal(proof.expiresInSeconds, 600);
+  assert.equal(proof.expiresInSeconds, 3600);
   const stored = [...store.values()][0];
+  assert.ok(stored.expiresAt.getTime() >= issuedAt + 60 * 60 * 1000);
+  assert.ok(stored.expiresAt.getTime() <= Date.now() + 60 * 60 * 1000);
   assert.equal(
     stored.mobileHash,
     createHash("sha256").update("+919876543210").digest("hex"),
