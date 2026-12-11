@@ -12,6 +12,7 @@ test("bus signature logs exchanges without leaking credentials or changing auth"
   const directory = await mkdtemp(path.join(os.tmpdir(), "bus-signature-logs-"));
   const env = {
     AKBAR_BUS_API_LOG_FILE: path.join(directory, "exchanges.jsonl"),
+    AKBAR_BUS_CAPTURE_EXCHANGES: "false",
     AKBAR_BUS_SIGNATURE_URL: "https://supplier.example/Utils/Signature?key=url-secret",
     AKBAR_BUS_API_URL: "https://bus-connect.example",
     AKBAR_BUS_API_KEY: "private-api-key",
@@ -119,6 +120,27 @@ test("bus signature logs exchanges without leaking credentials or changing auth"
       return { status: 200, data: { code: 0, station: [] }, headers: {}, config };
     };
     assert.deepEqual(await getBusStationsAPI({ term: "Jaipur" }), { code: 0, station: [] });
+    assert.equal((await events()).at(-1).operation, "bus_signature");
+
+    process.env.AKBAR_BUS_CAPTURE_EXCHANGES = "true";
+    try {
+      const result = { code: 0, station: [], ContactDetails: { Email: "test-passenger@example.test" } };
+      axios.defaults.adapter = async config => ({ status: 200, data: result, headers: {}, config });
+      assert.deepEqual(await getBusStationsAPI({ term: "Jaipur" }), result);
+      const [request, response] = (await events()).slice(-2);
+      assert.equal(request.operation, "/api/bus/getbusstations");
+      assert.equal(request.event, "request");
+      assert.equal(request.request.body.Term, "Jaipur");
+      assert.equal(request.request.body.ClientId.redacted, true);
+      assert.equal(response.exchangeId, request.exchangeId);
+      assert.equal(response.event, "response");
+      assert.equal(response.status, 200);
+      assert.equal(response.response.ContactDetails.redacted, true);
+      assert(!consoleLines.some(line => line.includes(request.exchangeId)));
+    } finally {
+      process.env.AKBAR_BUS_CAPTURE_EXCHANGES = "false";
+    }
+
     AkbarBusToken.findByIdAndUpdate = async () => ({});
   });
 
