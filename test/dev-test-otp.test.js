@@ -47,7 +47,7 @@ const setDevTestOtpEnvironment = (t, overrides = {}) => {
   const values = {
     APP_ENV: "DEV",
     DEV_TEST_OTP_ENABLED: "true",
-    DEV_TEST_OTP_CODE: "123456",
+    DEV_TEST_OTP_CODE: "998371",
     TWILIO_ACCOUNT_SID: `AC${"a".repeat(32)}`,
     TWILIO_AUTH_TOKEN: "test-token",
     TWILIO_VERIFY_SERVICE_SID: `VA${"b".repeat(32)}`,
@@ -228,16 +228,17 @@ test("disabled test OTP configuration does not intercept Twilio verification", a
   assert.equal(requests.length, 1);
 });
 
-test("DEV test OTP configuration rejects any code other than the fixed code", async (t) => {
-  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_CODE: "000000" });
+test("DEV OTP ignores the legacy configurable code and always uses the fixed code", async (t) => {
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_CODE: "998371" });
   const protection = createProtection();
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
+  await verify(protection, "9876543210", "123456");
   await assert.rejects(
-    verify(protection, "9876543210", "123456"),
-    { statusCode: 503 },
+    verify(protection, "9876543211", "998371"),
+    { statusCode: 400 },
   );
-  assert.equal(requests.length, 0);
+  assert.equal(requests.length, 1);
 });
 
 test("enabled test OTP rejects UAT, production, and unknown application environments", async (t) => {

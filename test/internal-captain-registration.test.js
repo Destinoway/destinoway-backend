@@ -295,14 +295,12 @@ test("DEV Captain registration reuses an existing Customer identity and preserve
   const otpEnvironment = [
     "APP_ENV",
     "DEV_TEST_OTP_ENABLED",
-    "DEV_TEST_OTP_CODE",
   ];
   const previousOtpEnvironment = Object.fromEntries(
     otpEnvironment.map((key) => [key, process.env[key]]),
   );
   process.env.APP_ENV = "DEV";
   process.env.DEV_TEST_OTP_ENABLED = "true";
-  process.env.DEV_TEST_OTP_CODE = "123456";
   t.after(() => {
     restoreCabToken();
     for (const [key, value] of Object.entries(previousOtpEnvironment)) {

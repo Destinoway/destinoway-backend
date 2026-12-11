@@ -73,18 +73,16 @@ The shared mobile verification service supports a temporary test code only when 
 
 - `APP_ENV=DEV` is explicitly set.
 - `DEV_TEST_OTP_ENABLED=true`.
-- `DEV_TEST_OTP_CODE=123456` is configured.
-- The submitted code exactly matches `123456`.
+- The submitted code is `123456`.
 
 Configuration example (set only in the DEV server's deployment configuration; this document does not activate it):
 
 ```text
 APP_ENV=DEV
 DEV_TEST_OTP_ENABLED=true
-DEV_TEST_OTP_CODE=123456
 ```
 
-The feature flag defaults to disabled. Enabling it with `APP_ENV` missing or set to UAT, Production, or any unknown environment fails with a configuration error. Missing or invalid code configuration also fails closed. In DEV test mode, any valid mobile number can use the fixed code; other codes continue through the unchanged Twilio Verify check. Twilio errors, rate limits, and provider expiry behavior remain in effect. Sending OTPs skips Twilio in DEV test mode.
+The feature flag defaults to disabled. Enabling it with `APP_ENV` missing or set to UAT, Production, or any unknown environment fails with a configuration error. In DEV test mode, any valid mobile number can use the fixed code; other codes continue through the unchanged Twilio Verify check. Twilio errors, rate limits, and provider expiry behavior remain in effect. Sending OTPs skips Twilio in DEV test mode.
 
 OTP abuse protection is now applied before both Twilio and mock verification. It uses shared Redis-backed rolling request limits, failed-attempt tracking, a temporary lockout, and a per-mobile distributed verification lease. The fixed code can be consumed once per mobile for the configured consumption TTL (15 minutes by default). See [CAPTAIN_REGISTRATION_DEV_MOCK_OTP.md](./CAPTAIN_REGISTRATION_DEV_MOCK_OTP.md) for all required storage, key, and limit settings.
 

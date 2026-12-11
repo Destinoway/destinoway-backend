@@ -10,7 +10,7 @@ All mobile OTP verification paths use `verifyOTPService`:
 - Captain registration proof: `POST /api/v1/customer/auth/otp/verify-captain-registration`
 - Customer profile mobile verification: `POST /api/v1/customer/profile/mobile/verify`
 
-`POST /api/v1/customer/auth/otp/send` returns its existing success response without sending an SMS for any valid mobile number when test OTP is enabled in `APP_ENV=DEV`. It does not return the OTP. A verification uses the fixed code only if `APP_ENV=DEV`, the feature flag is enabled, and the submitted code exactly matches `DEV_TEST_OTP_CODE`. Other verification codes and requests with test OTP disabled continue through Twilio. There is no Twilio-to-mock fallback on errors.
+`POST /api/v1/customer/auth/otp/send` returns its existing success response without sending an SMS for any valid mobile number when test OTP is enabled in `APP_ENV=DEV`. It does not return the OTP. A verification uses the fixed code only if `APP_ENV=DEV`, the feature flag is enabled, and the submitted code is `123456`. Other verification codes and requests with test OTP disabled continue through Twilio. There is no Twilio-to-mock fallback on errors.
 
 ## Limits and Lockout Policy
 
@@ -51,10 +51,9 @@ Mock OTP remains disabled unless explicitly enabled. Set these only in the DEV s
 ```text
 APP_ENV=DEV
 DEV_TEST_OTP_ENABLED=true
-DEV_TEST_OTP_CODE=123456
 ```
 
-The fixed code is `123456`; no mobile allowlist is used in DEV test mode. Never put these settings in client-facing Hotel/Cab configuration or return the code in an API response.
+The fixed code is `123456`; it does not depend on `DEV_TEST_OTP_CODE`, and no mobile allowlist is used in DEV test mode. Never put these settings in client-facing Hotel/Cab configuration or return the code in an API response.
 
 The rate-limit and storage variables listed above apply to Twilio verification as well as mock verification. They have safe defaults except the shared-store assertion and HMAC secret, which are required explicitly.
 

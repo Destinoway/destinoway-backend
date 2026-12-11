@@ -24,14 +24,7 @@ const getDevTestOtpConfig = () => {
     throw error;
   }
 
-  const code = process.env.DEV_TEST_OTP_CODE?.trim();
-  if (code !== DEV_TEST_OTP_CODE) {
-    const error = new Error("DEV test OTP configuration is invalid.");
-    error.statusCode = 503;
-    throw error;
-  }
-
-  return { code };
+  return { code: DEV_TEST_OTP_CODE };
 };
 
 export const sendOTPService = async (mobile, countryCode) => {
