@@ -118,6 +118,7 @@ export const findOrCreateCaptainUser = async (mobile, countryCode) => {
   const loadUser = () => User.findOne({ mobile: phone.mobile });
 
   let user = await loadUser();
+  let created = false;
   if (!user) {
     try {
       user = await User.create({
@@ -129,6 +130,7 @@ export const findOrCreateCaptainUser = async (mobile, countryCode) => {
         isEmailVerified: false,
         isMobileVerified: true,
       });
+      created = true;
     } catch (error) {
       // A concurrent verification may have created the same mobile first.
       if (error?.code !== 11000) throw error;
@@ -145,7 +147,7 @@ export const findOrCreateCaptainUser = async (mobile, countryCode) => {
     await user.save();
   }
 
-  return user;
+  return { user, created };
 };
 
 export const verifyCaptainRegistrationMobile = async (
