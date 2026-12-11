@@ -38,7 +38,7 @@ Authentication reuses the dedicated Cab credential boundary from [cabServiceAuth
 
 ## Mobile OTP Verification Contract
 
-Mandatory Captain mobile verification is performed by Main Backend using the existing Twilio Verify mechanism. A temporary DEV-only fixed test OTP can be enabled for an explicit allowlist, as described below.
+Mandatory Captain mobile verification is performed by Main Backend using the existing Twilio Verify mechanism. A temporary DEV-only fixed test OTP can be enabled for any valid mobile number, as described below.
 
 1. `POST /api/v1/customer/auth/otp/send`
    - Existing OTP send endpoint.
@@ -73,20 +73,18 @@ The shared mobile verification service supports a temporary test code only when 
 
 - `APP_ENV=DEV` is explicitly set.
 - `DEV_TEST_OTP_ENABLED=true`.
-- `DEV_TEST_OTP_CODE=998371` is configured.
-- The normalized mobile is in `DEV_TEST_OTP_ALLOWED_MOBILES`, a comma-separated list of E.164 numbers (for example `+919876543210`).
-- The submitted code exactly matches the configured code.
+- `DEV_TEST_OTP_CODE=123456` is configured.
+- The submitted code exactly matches `123456`.
 
 Configuration example (set only in the DEV server's deployment configuration; this document does not activate it):
 
 ```text
 APP_ENV=DEV
 DEV_TEST_OTP_ENABLED=true
-DEV_TEST_OTP_CODE=998371
-DEV_TEST_OTP_ALLOWED_MOBILES=+919876543210
+DEV_TEST_OTP_CODE=123456
 ```
 
-The feature flag defaults to disabled. Enabling it with `APP_ENV` missing or set to UAT, Production, or any unknown environment fails with a configuration error. Missing or invalid code/allowlist configuration also fails closed. For a wrong code or a mobile outside the allowlist, the request continues through the unchanged Twilio Verify check; Twilio errors, rate limits, and provider expiry behavior remain in effect. Sending OTPs still uses Twilio.
+The feature flag defaults to disabled. Enabling it with `APP_ENV` missing or set to UAT, Production, or any unknown environment fails with a configuration error. Missing or invalid code configuration also fails closed. In DEV test mode, any valid mobile number can use the fixed code; other codes continue through the unchanged Twilio Verify check. Twilio errors, rate limits, and provider expiry behavior remain in effect. Sending OTPs skips Twilio in DEV test mode.
 
 OTP abuse protection is now applied before both Twilio and mock verification. It uses shared Redis-backed rolling request limits, failed-attempt tracking, a temporary lockout, and a per-mobile distributed verification lease. The fixed code can be consumed once per mobile for the configured consumption TTL (15 minutes by default). See [CAPTAIN_REGISTRATION_DEV_MOCK_OTP.md](./CAPTAIN_REGISTRATION_DEV_MOCK_OTP.md) for all required storage, key, and limit settings.
 

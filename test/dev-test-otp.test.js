@@ -24,7 +24,6 @@ const DEV_TEST_OTP_ENV = [
   "APP_ENV",
   "DEV_TEST_OTP_ENABLED",
   "DEV_TEST_OTP_CODE",
-  "DEV_TEST_OTP_ALLOWED_MOBILES",
   "TWILIO_ACCOUNT_SID",
   "TWILIO_AUTH_TOKEN",
   "TWILIO_VERIFY_SERVICE_SID",
@@ -48,8 +47,7 @@ const setDevTestOtpEnvironment = (t, overrides = {}) => {
   const values = {
     APP_ENV: "DEV",
     DEV_TEST_OTP_ENABLED: "true",
-    DEV_TEST_OTP_CODE: "998371",
-    DEV_TEST_OTP_ALLOWED_MOBILES: "+919876543210",
+    DEV_TEST_OTP_CODE: "123456",
     TWILIO_ACCOUNT_SID: `AC${"a".repeat(32)}`,
     TWILIO_AUTH_TOKEN: "test-token",
     TWILIO_VERIFY_SERVICE_SID: `VA${"b".repeat(32)}`,
@@ -151,38 +149,28 @@ test("DEV OTP send preserves the existing success response without returning the
       meta: null,
     },
   });
-  assert.equal(JSON.stringify(response.body).includes("998371"), false);
+  assert.equal(JSON.stringify(response.body).includes("123456"), false);
   assert.equal(requests.length, 0);
 });
 
-test("allowlisted DEV mobile send skips Twilio and does not expose the test OTP", async (t) => {
+test("DEV mobile send skips Twilio for any number and does not expose the test OTP", async (t) => {
   setDevTestOtpEnvironment(t);
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  const result = await sendOTPService("9876543210", "+91");
+  const result = await sendOTPService("9876543211", "+91");
 
   assert.deepEqual(result, { status: "pending" });
-  assert.equal(JSON.stringify(result).includes("998371"), false);
+  assert.equal(JSON.stringify(result).includes("123456"), false);
   assert.equal(requests.length, 0);
 });
 
-test("non-allowlisted DEV mobile send continues through Twilio", async (t) => {
-  setDevTestOtpEnvironment(t);
-  const requests = mockTwilioRequests(t, twilioApprovalForCode());
-
-  await sendOTPService("9876543211", "+91");
-
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].data.To, "+919876543211");
-});
-
-test("DEV fixed OTP succeeds only for its configured allowlisted mobile", async (t) => {
+test("DEV fixed OTP succeeds once for any valid mobile", async (t) => {
   setDevTestOtpEnvironment(t);
   const protection = createProtection();
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  await verify(protection, "9876543210", "998371");
-  await assert.rejects(verify(protection, "9876543210", "998371"), {
+  await verify(protection, "9876543211", "123456");
+  await assert.rejects(verify(protection, "9876543211", "123456"), {
     statusCode: 400,
   });
 
@@ -203,35 +191,28 @@ test("consumed mock OTP becomes usable again only after its configured expiry", 
   });
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  await verify(protection, "9876543210", "998371");
+  await verify(protection, "9876543210", "123456");
   await assert.rejects(
-    verify(protection, "9876543210", "998371"),
+    verify(protection, "9876543210", "123456"),
     { statusCode: 400 },
   );
   now += 10_001;
-  await verify(protection, "9876543210", "998371");
+  await verify(protection, "9876543210", "123456");
   assert.equal(requests.length, 0);
 });
 
-test("wrong and non-allowlisted OTP submissions remain on Twilio verification", async (t) => {
+test("wrong DEV test OTP continues through Twilio verification", async (t) => {
   setDevTestOtpEnvironment(t);
   const protection = createProtection();
-  const requests = mockTwilioRequests(t, twilioApprovalForCode());
+  const requests = mockTwilioRequests(t, twilioApprovalForCode("654321"));
 
   await assert.rejects(
     verify(protection, "9876543210", "000000"),
     { statusCode: 400 },
   );
-  await assert.rejects(
-    verify(protection, "9876543211", "998371"),
-    { statusCode: 400 },
-  );
 
-  assert.equal(requests.length, 2);
-  assert.deepEqual(
-    requests.map((request) => request.data.To),
-    ["+919876543210", "+919876543211"],
-  );
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].data.To, "+919876543210");
 });
 
 test("disabled test OTP configuration does not intercept Twilio verification", async (t) => {
@@ -240,7 +221,7 @@ test("disabled test OTP configuration does not intercept Twilio verification", a
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
   await assert.rejects(
-    verify(protection, "9876543210", "998371"),
+    verify(protection, "9876543210", "000000"),
     { statusCode: 400 },
   );
 
@@ -253,7 +234,7 @@ test("DEV test OTP configuration rejects any code other than the fixed code", as
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
   await assert.rejects(
-    verify(protection, "9876543210", "998371"),
+    verify(protection, "9876543210", "123456"),
     { statusCode: 503 },
   );
   assert.equal(requests.length, 0);
@@ -274,7 +255,7 @@ test("enabled test OTP rejects UAT, production, and unknown application environm
     if (environment === undefined) delete process.env.APP_ENV;
     else process.env.APP_ENV = environment;
     await assert.rejects(
-      verify(protection, "9876543210", "998371"),
+      verify(protection, "9876543210", "123456"),
       { statusCode: 503 },
     );
     await assert.rejects(
@@ -287,7 +268,7 @@ test("enabled test OTP rejects UAT, production, and unknown application environm
 });
 
 test("Twilio rate-limit rejection remains enforced for non-test verification", async (t) => {
-  setDevTestOtpEnvironment(t);
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   const protection = createProtection({ policy: { maxFailedAttempts: 1 } });
   const requests = mockTwilioRequests(t, async () => {
     if (requests.length === 1) {
@@ -354,7 +335,7 @@ test("Captain registration fixed OTP issues the existing mobile-bound proof only
         body: {
           mobile: "9876543210",
           mobileCountryCode: "+91",
-          otp: "998371",
+          otp: "123456",
         },
       },
       res,
@@ -366,7 +347,7 @@ test("Captain registration fixed OTP issues the existing mobile-bound proof only
   assert.equal(result.body.data.expiresInSeconds, 600);
   assert.equal(observedIp, "203.0.113.10");
   assert.match(result.body.data.mobileVerificationProof, /^[a-f\d]{64}$/i);
-  assert.equal(JSON.stringify(result.body).includes("998371"), false);
+  assert.equal(JSON.stringify(result.body).includes("123456"), false);
   assert.equal(
     storedProof.mobileHash,
     createHash("sha256").update("+919876543210").digest("hex"),
@@ -377,7 +358,7 @@ test("Captain registration fixed OTP issues the existing mobile-bound proof only
 });
 
 test("per-mobile verification request limit uses a normalized mobile", async (t) => {
-  setDevTestOtpEnvironment(t);
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   const protection = createProtection({
     policy: { maxRequestsPerMobile: 1 },
   });
@@ -395,7 +376,7 @@ test("per-mobile verification request limit uses a normalized mobile", async (t)
 });
 
 test("per-IP request limit applies across mobile numbers", async (t) => {
-  setDevTestOtpEnvironment(t);
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   const protection = createProtection({
     policy: { maxRequestsPerIp: 2 },
   });
@@ -429,7 +410,7 @@ test("per-IP request limit applies across mobile numbers", async (t) => {
 });
 
 test("isolated mock load exercise accepts the configured DEV test volume", async (t) => {
-  setDevTestOtpEnvironment(t);
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   const requestsPerMobile = createProtection({
     policy: {
       maxRequestsPerMobile: 50,
@@ -477,16 +458,16 @@ test("per-IP request limit is shared by mock and Twilio verification", async (t)
   const protection = createProtection({ policy: { maxRequestsPerIp: 1 } });
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  await verify(protection, "9876543210", "998371");
+  await verify(protection, "9876543210", "123456");
   await assert.rejects(
-    verify(protection, "9876543211", "123456"),
+    verify(protection, "9876543211", "654321"),
     { statusCode: 429 },
   );
   assert.equal(requests.length, 0);
 });
 
 test("customer login and profile verification use Express's trusted client IP", async (t) => {
-  setDevTestOtpEnvironment(t);
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   const protection = createProtection({ policy: { maxRequestsPerIp: 1 } });
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
   const request = {
@@ -515,7 +496,7 @@ test("customer login and profile verification use Express's trusted client IP", 
 });
 
 test("failed attempts trigger temporary lockout which expires", async (t) => {
-  setDevTestOtpEnvironment(t);
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   let now = 1_000_000;
   const protection = createProtection({
     store: createOtpAbuseTestStore(() => now),
@@ -545,7 +526,7 @@ test("failed attempts trigger temporary lockout which expires", async (t) => {
 });
 
 test("successful verification clears failed-attempt counters", async (t) => {
-  setDevTestOtpEnvironment(t);
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   const protection = createProtection({
     policy: { maxFailedAttempts: 2 },
   });
@@ -579,8 +560,8 @@ test("concurrent fixed OTP checks only allow one successful consumption", async 
   });
 
   const results = await Promise.allSettled([
-    verify(protection, "9876543210", "998371"),
-    verify(protection, "9876543210", "998371"),
+    verify(protection, "9876543210", "123456"),
+    verify(protection, "9876543210", "123456"),
   ]);
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
   assert.equal(
@@ -594,7 +575,7 @@ test("concurrent fixed OTP checks only allow one successful consumption", async 
 });
 
 test("per-mobile verification lease prevents concurrent failed-attempt bypass", async (t) => {
-  setDevTestOtpEnvironment(t);
+  setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   const protection = createProtection({
     policy: { maxFailedAttempts: 2 },
   });
@@ -666,7 +647,7 @@ test("invalid limits and shared-store failures fail closed", async (t) => {
   await assert.rejects(
     verifyOTPService(
       "9876543210",
-      "998371",
+      "123456",
       "+91",
       "203.0.113.10",
       protectOtpVerification,
@@ -681,7 +662,7 @@ test("invalid limits and shared-store failures fail closed", async (t) => {
   };
   const brokenProtection = createProtection({ store: brokenStore });
   await assert.rejects(
-    verify(brokenProtection, "9876543210", "998371"),
+    verify(brokenProtection, "9876543210", "123456"),
     { statusCode: 503 },
   );
   assert.equal(requests.length, 0);

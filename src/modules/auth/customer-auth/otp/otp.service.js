@@ -9,7 +9,7 @@ import { randomBytes, createHash } from "node:crypto";
 import MobileVerificationProof from "../../../internalIdentity/mobileVerificationProof.model.js";
 import { protectOtpVerification } from "./otpVerificationAbuseProtection.js";
 
-const DEV_TEST_OTP_CODE = "998371";
+const DEV_TEST_OTP_CODE = "123456";
 
 const getDevTestOtpConfig = () => {
   if (process.env.DEV_TEST_OTP_ENABLED?.trim().toLowerCase() !== "true") {
@@ -25,34 +25,20 @@ const getDevTestOtpConfig = () => {
   }
 
   const code = process.env.DEV_TEST_OTP_CODE?.trim();
-  const allowedMobiles = process.env.DEV_TEST_OTP_ALLOWED_MOBILES
-    ?.split(",")
-    .map((mobile) => mobile.trim());
-
-  if (
-    code !== DEV_TEST_OTP_CODE ||
-    !allowedMobiles?.length ||
-    allowedMobiles.some((mobile) => !/^\+[1-9]\d{7,14}$/.test(mobile))
-  ) {
+  if (code !== DEV_TEST_OTP_CODE) {
     const error = new Error("DEV test OTP configuration is invalid.");
     error.statusCode = 503;
     throw error;
   }
 
-  return { code, allowedMobiles };
+  return { code };
 };
-
-const getNormalizedMobile = (phone) =>
-  `${phone.mobileCountryCode}${phone.mobile}`;
-
-const isDevTestOtpAllowedMobile = (phone, config) =>
-  Boolean(config?.allowedMobiles.includes(getNormalizedMobile(phone)));
 
 export const sendOTPService = async (mobile, countryCode) => {
   const phone = parseMobileNumber(mobile, countryCode);
   const devTestOtpConfig = getDevTestOtpConfig();
 
-  if (isDevTestOtpAllowedMobile(phone, devTestOtpConfig)) {
+  if (devTestOtpConfig) {
     return { status: "pending" };
   }
 
@@ -69,12 +55,11 @@ export const verifyOTPService = async (
   const phone = parseMobileNumber(mobile, countryCode);
   const devTestOtpConfig = getDevTestOtpConfig();
   const mockCandidate = Boolean(
-    isDevTestOtpAllowedMobile(phone, devTestOtpConfig) &&
-      String(otp) === devTestOtpConfig.code,
+    devTestOtpConfig && String(otp) === devTestOtpConfig.code,
   );
 
   return verificationProtection({
-    mobile: getNormalizedMobile(phone),
+    mobile: `${phone.mobileCountryCode}${phone.mobile}`,
     clientIp,
     mockCandidate,
     verify: () =>

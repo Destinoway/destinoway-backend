@@ -1,6 +1,6 @@
 # DEV Mock OTP Security Configuration
 
-This document describes the temporary Main Backend test OTP (`998371`). It is disabled by default and was not configured or activated in any deployed environment as part of this change.
+This document describes the temporary Main Backend test OTP (`123456`). It is disabled by default and must only be enabled in the DEV environment.
 
 ## Verification Flow
 
@@ -10,7 +10,7 @@ All mobile OTP verification paths use `verifyOTPService`:
 - Captain registration proof: `POST /api/v1/customer/auth/otp/verify-captain-registration`
 - Customer profile mobile verification: `POST /api/v1/customer/profile/mobile/verify`
 
-`POST /api/v1/customer/auth/otp/send` returns its existing success response without sending an SMS when test OTP is enabled in `APP_ENV=DEV` and the normalized E.164 mobile is allowlisted. It does not return the OTP. Non-allowlisted numbers and requests with test OTP disabled continue through Twilio. A verification uses the fixed code only if `APP_ENV=DEV`, the feature flag is enabled, the configured mobile allowlist contains the normalized E.164 number, and the submitted code exactly matches `DEV_TEST_OTP_CODE`. Otherwise verification goes to the existing Twilio Verify service. There is no Twilio-to-mock fallback on errors.
+`POST /api/v1/customer/auth/otp/send` returns its existing success response without sending an SMS for any valid mobile number when test OTP is enabled in `APP_ENV=DEV`. It does not return the OTP. A verification uses the fixed code only if `APP_ENV=DEV`, the feature flag is enabled, and the submitted code exactly matches `DEV_TEST_OTP_CODE`. Other verification codes and requests with test OTP disabled continue through Twilio. There is no Twilio-to-mock fallback on errors.
 
 ## Limits and Lockout Policy
 
@@ -51,11 +51,10 @@ Mock OTP remains disabled unless explicitly enabled. Set these only in the DEV s
 ```text
 APP_ENV=DEV
 DEV_TEST_OTP_ENABLED=true
-DEV_TEST_OTP_CODE=998371
-DEV_TEST_OTP_ALLOWED_MOBILES=+919876543210
+DEV_TEST_OTP_CODE=123456
 ```
 
-`DEV_TEST_OTP_ALLOWED_MOBILES` is a comma-separated list of E.164 numbers. Only numbers in this server-side list are eligible. Never put these settings in client-facing Hotel/Cab configuration or return the code in an API response.
+The fixed code is `123456`; no mobile allowlist is used in DEV test mode. Never put these settings in client-facing Hotel/Cab configuration or return the code in an API response.
 
 The rate-limit and storage variables listed above apply to Twilio verification as well as mock verification. They have safe defaults except the shared-store assertion and HMAC secret, which are required explicitly.
 
@@ -63,7 +62,7 @@ The rate-limit and storage variables listed above apply to Twilio verification a
 
 1. Confirm Redis is shared by all Main Backend instances and that `app.set("trust proxy", 1)` matches the actual proxy chain.
 2. Set `OTP_ABUSE_REDIS_SHARED=true`, `OTP_ABUSE_HASH_SECRET`, and any required Redis connection settings in the secure deployment environment.
-3. Configure the DEV-only variables above and a narrowly scoped E.164 allowlist.
+3. Configure the DEV-only variables above.
 4. Restart/redeploy through the normal approved process and verify without exposing the code or secrets.
 
 This repository change does not perform those deployment steps.
@@ -74,4 +73,4 @@ Set `DEV_TEST_OTP_ENABLED=false` (or remove the variable) and restart/redeploy t
 
 ## Twilio Compatibility
 
-The Twilio Verify implementation, credentials, and request payloads are unchanged. Non-allowlisted or disabled-mode OTP sends still use the existing Twilio verification-start call, and non-mock verification requests still call `checkTwilioVerification`; provider errors and 429 responses retain their current handling. The application limiter is an additional outer control and does not weaken Twilio's own limits.
+The Twilio Verify implementation, credentials, and request payloads are unchanged. OTP sends with test mode disabled still use the existing Twilio verification-start call, and non-mock verification requests still call `checkTwilioVerification`; provider errors and 429 responses retain their current handling. The application limiter is an additional outer control and does not weaken Twilio's own limits.
