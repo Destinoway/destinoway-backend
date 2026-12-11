@@ -1,5 +1,7 @@
 import axios from "axios";
+import { randomUUID } from "node:crypto";
 import { timeSupplierCall } from "../../../../utils/apiTiming.js";
+import { logBusEvent } from "../../utils/busLogger.js";
 import {
   clearAkbarBusSession,
   getAkbarBusSession,
@@ -58,7 +60,7 @@ export const akbarBusPost = async (path, buildBody, options = {}) => {
 
   const send = async (session) => {
     const body = buildBody(session);
-    const response = await timeSupplierCall(
+    const execute = () => timeSupplierCall(
       { supplier: "AKBAR", operation: path, method: "POST" },
       () => axios.post(url, body, {
         headers: {
@@ -68,6 +70,9 @@ export const akbarBusPost = async (path, buildBody, options = {}) => {
         timeout,
       }),
     );
+    const response = process.env.AKBAR_BUS_CAPTURE_EXCHANGES === "true"
+      ? await captureExchange(path, body, execute)
+      : await execute();
 
     return response.data;
   };
@@ -96,3 +101,30 @@ export const akbarBusPost = async (path, buildBody, options = {}) => {
     }
   }
 };
+
+const captureExchange = async (path, body, execute) => {
+  const context = { exchangeId: randomUUID(), method: "POST", endpoint: path };
+  const log = (event, details) => logBusEvent(event, { ...context, ...details }, {
+    operation: path,
+    mirrorToConsole: false,
+  });
+
+  await log("request", { request: { body } });
+  try {
+    const response = await execute();
+    await log("response", {
+      status: response.status,
+      response: structuredResponse(response.data),
+    });
+    return response;
+  } catch (error) {
+    await log("error", {
+      status: error.response?.status ?? null,
+      errorCode: error.code ?? null,
+      response: structuredResponse(error.response?.data),
+    });
+    throw error;
+  }
+};
+
+const structuredResponse = (data) => typeof data === "string" ? { redacted: true } : data ?? null;

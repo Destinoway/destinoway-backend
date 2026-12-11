@@ -1,4 +1,13 @@
-export const mapAkbarBusSearch = (response) => {
+import { busMinorUnits, quoteBusSeats } from "../../../../busPricing.js";
+
+const startingFare = (fare, rates) => {
+  const seatFare = fare?.fare;
+  const baseInPaise = busMinorUnits(seatFare);
+  if (!Number.isSafeInteger(baseInPaise) || baseInPaise <= 0) return null;
+  return quoteBusSeats([{ fare: { seatFare } }], rates).seatFareBeforeCoupon;
+};
+
+export const mapAkbarBusSearch = (response, rates) => {
   const buses = (Array.isArray(response.trips) ? response.trips : [])
     .flatMap((trip) => Array.isArray(trip?.journey) ? trip.journey : [])
     .map((bus) => ({
@@ -13,7 +22,7 @@ export const mapAkbarBusSearch = (response) => {
       arrivalTime: bus.arrivalTime,
       durationMinutes: Number(bus.duration),
       availableSeats: bus.availableSeats,
-      customerFare: bus.fare?.customerFare,
+      customerFare: startingFare(bus.fare, rates),
       refundable: bus.refundable,
       partialCancellation: bus.partialCancellation,
       zeroCancellation: bus.zeroCancellation,

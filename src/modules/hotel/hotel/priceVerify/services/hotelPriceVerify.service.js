@@ -19,6 +19,7 @@ import {
   priceHotelForSearch,
 } from "../../../../priceMarkup/pricing/hotelPricing.service.js";
 import { getHotelSearchMeta } from "../../hotelSearch/service/hotelSearch.redis.service.js";
+import { hotelRoomImages } from "../../utils/hotelRoomImages.js";
 
 const getNames = (items) =>
   (Array.isArray(items) ? items : [])
@@ -64,7 +65,16 @@ const mapRoomPrice = (room) => ({
   currency: room?.conversionRate?.toCurrency ?? null,
 });
 
-const mapVerifiedRoom = (room, occupancies) => ({
+const getVerifiedRoomImages = (room, recommendationMeta) => {
+  const images = hotelRoomImages(room?.room?.images);
+  if (images.length) return images;
+  const candidates = recommendationMeta?.roomImages ?? [];
+  const group = candidates.find((item) => room?.id != null && String(item.groupId) === String(room.id));
+  const roomMatch = candidates.find((item) => room?.room?.id != null && String(item.roomId) === String(room.room.id));
+  return group?.images ?? roomMatch?.images ?? [];
+};
+
+const mapVerifiedRoom = (room, occupancies, recommendationMeta) => ({
   name:
     room?.room?.standardRoomName ??
     room?.room?.name ??
@@ -73,6 +83,7 @@ const mapVerifiedRoom = (room, occupancies) => ({
   roomCount: room?.roomCount ?? 1,
   beds: room?.room?.beds ?? [],
   facilities: getNames(room?.room?.facilities),
+  images: getVerifiedRoomImages(room, recommendationMeta),
   boardBasis: room?.boardBasis?.description ?? null,
   occupancies: room?.occupancies ?? occupancies,
   refundable: getRefundable(room),
@@ -134,7 +145,7 @@ export const verifyHotelPrice = async ({
         refundability.every((value) => value !== null)
         ? refundability.every(Boolean)
         : null,
-      rooms: roomGroups.map((room) => mapVerifiedRoom(room, search.occupancies)),
+      rooms: roomGroups.map((room) => mapVerifiedRoom(room, search.occupancies, recommendationMeta)),
     },
   };
 

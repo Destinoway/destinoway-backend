@@ -11,6 +11,17 @@ import {
   loadHotelPricingConfig,
   priceHotelForSearch,
 } from "../../../../priceMarkup/pricing/hotelPricing.service.js";
+import { normalizeHotelDate } from "../../utils/hotelDate.js";
+
+const nightlyBands = [
+  { value: "0-3000", min: 0, max: 3000 },
+  { value: "3000-6000", min: 3000, max: 6000 },
+  { value: "6000-10000", min: 6000, max: 10000 },
+  { value: "10000+", min: 10000, max: null },
+];
+
+const matchesBand = (price, { min, max }) =>
+  price !== null && price >= min && (max === null || price < max);
 
 // =========================================================
 // HELPERS
@@ -95,6 +106,75 @@ const getReviewRating = (hotel) => {
   return rating;
 };
 
+const getStayNights = ({ checkIn, checkOut }) => {
+  try {
+    return (Date.parse(normalizeHotelDate(checkOut)) - Date.parse(normalizeHotelDate(checkIn))) / 86_400_000;
+  } catch {
+    return null;
+  }
+};
+
+const getChainName = (hotel) => String(hotel.chainName ?? "").trim() || "No chain";
+const hasWifi = (hotel) => getHotelAmenities(hotel).some((amenity) => /\bwi[\s-]*fi\b/i.test(amenity));
+const isAvailable = (hotel) => hotel.isSoldOut !== true;
+const popularFilters = {
+  isRecommended: (hotel) => Boolean(hotel.isRecommended),
+  freeCancellation: (hotel) => Boolean(hotel.freeCancellation),
+  freeBreakfast: (hotel) => Boolean(hotel.freeBreakfast),
+  wifi: hasWifi,
+};
+
+const countOptions = (hotels, getValues) => {
+  const options = new Map();
+  for (const hotel of hotels) {
+    const values = new Map(getValues(hotel).filter(Boolean).map((label) => [normalizeText(label), label]));
+    for (const [value, label] of values) {
+      const option = options.get(value);
+      if (option) option.count++;
+      else options.set(value, { value, label, count: 1 });
+    }
+  }
+  return [...options.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+};
+
+const buildFilterOptions = (hotels) => {
+  const pricedHotels = hotels.filter((hotel) => hotel.pricePerNight !== null);
+  const currencies = [...new Set(pricedHotels.map((hotel) => hotel.customerPrice?.currency ?? hotel.currency ?? "INR"))];
+  const nightlyPrices = pricedHotels.reduce((range, hotel) => ({
+    min: Math.min(range.min, hotel.pricePerNight),
+    max: Math.max(range.max, hotel.pricePerNight),
+  }), { min: Infinity, max: -Infinity });
+  return {
+    popular: Object.entries(popularFilters).map(([value, matches]) => ({
+      value,
+      count: hotels.filter(matches).length,
+    })),
+    pricePerNight: {
+      currency: currencies.length === 1 ? currencies[0] : null,
+      min: pricedHotels.length ? nightlyPrices.min : null,
+      max: pricedHotels.length ? nightlyPrices.max : null,
+      bands: nightlyBands.map((band) => ({
+        ...band,
+        count: pricedHotels.filter((hotel) => matchesBand(hotel.pricePerNight, band)).length,
+      })),
+    },
+    customerRatings: [4.5, 4, 3.5].map((value) => ({
+      value,
+      count: hotels.filter((hotel) => getReviewRating(hotel) >= value).length,
+    })),
+    starRatings: [5, 4, 3, 2, 1, 0].map((value) => ({
+      value,
+      count: hotels.filter((hotel) => Number(hotel.starRating ?? 0) === value).length,
+    })),
+    amenities: countOptions(hotels, (hotel) => Array.isArray(hotel.facilities)
+      ? hotel.facilities.map((item) => typeof item === "string" ? item.trim() : item?.name?.trim())
+      : []),
+    chainProperties: countOptions(hotels, (hotel) => [getChainName(hotel)]),
+    propertyTypes: countOptions(hotels, (hotel) => [String(hotel.propertyType ?? "").trim()]),
+    availability: { availableOnly: hotels.filter(isAvailable).length },
+  };
+};
+
 // =========================================================
 // SEARCH, FILTER, SORT AND PAGINATION
 // =========================================================
@@ -111,6 +191,8 @@ export const getHotelSearchResults = async ({
   // Price
   minPrice,
   maxPrice,
+  priceBasis,
+  priceBands,
 
   // Rating
   starRatings,
@@ -121,10 +203,12 @@ export const getHotelSearchResults = async ({
   // Additional filters
   minReviewRating,
   propertyType,
+  chainName,
   availableOnly,
   isRecommended,
   freeCancellation,
   freeBreakfast,
+  wifi,
 
   // Sorting
   sortBy = "price",
@@ -148,9 +232,17 @@ export const getHotelSearchResults = async ({
   const pricingConfig = await loadHotelPricingConfig(
     meta.destinationCountryCode || "IN"
   );
-  const allHotels = rawHotels.map((hotel) =>
-    priceHotelForSearch(hotel, meta, pricingConfig)
-  );
+  const nights = getStayNights(meta);
+  const allHotels = rawHotels.map((hotel) => {
+    const priced = priceHotelForSearch(hotel, meta, pricingConfig);
+    const totalPrice = getHotelPrice(priced);
+    return {
+      ...priced,
+      pricePerNight: nights > 0 && Number.isFinite(totalPrice) && totalPrice > 0 && isAvailable(priced)
+        ? Math.round(totalPrice / nights * 100) / 100
+        : null,
+    };
+  });
 
   // 3. Normalize query values
   const safePage = Math.max(
@@ -170,6 +262,9 @@ export const getHotelSearchResults = async ({
   const parsedIsRecommended = parseBoolean(isRecommended);
   const parsedFreeCancellation = parseBoolean(freeCancellation);
   const parsedFreeBreakfast = parseBoolean(freeBreakfast);
+  const parsedWifi = parseBoolean(wifi);
+  const requestedBands = parseList(priceBands);
+  const selectedBands = nightlyBands.filter(({ value }) => requestedBands.includes(value));
 
   const ratings = parseList(starRatings)
     .map(Number)
@@ -180,13 +275,14 @@ export const getHotelSearchResults = async ({
 
   const selectedPropertyTypes = parseList(propertyType)
     .map(normalizeText);
+  const selectedChains = parseList(chainName).map(normalizeText);
 
   const normalizedHotelName = normalizeText(hotelName);
   const requestedHotelId = String(hotelId ?? "").trim();
 
   // 4. Filter hotels
   const filteredHotels = allHotels.filter((hotel) => {
-    const price = getHotelPrice(hotel);
+    const price = priceBasis === "night" ? hotel.pricePerNight : getHotelPrice(hotel);
     const rating = Number(hotel.starRating ?? 0);
     const hotelSupplierId =
       hotel.supplierHotelId ??
@@ -213,7 +309,7 @@ export const getHotelSearchResults = async ({
     // Minimum price
     if (
       parsedMinPrice !== null &&
-      price < parsedMinPrice
+      (price === null || price < parsedMinPrice)
     ) {
       return false;
     }
@@ -221,8 +317,20 @@ export const getHotelSearchResults = async ({
     // Maximum price
     if (
       parsedMaxPrice !== null &&
-      price > parsedMaxPrice
+      (price === null || price > parsedMaxPrice)
     ) {
+      return false;
+    }
+
+    if (selectedBands.length && !selectedBands.some((band) => matchesBand(hotel.pricePerNight, band))) {
+      return false;
+    }
+
+    if (selectedChains.length && !selectedChains.includes(normalizeText(getChainName(hotel)))) {
+      return false;
+    }
+
+    if (parsedWifi !== null && hasWifi(hotel) !== parsedWifi) {
       return false;
     }
 
@@ -368,6 +476,7 @@ export const getHotelSearchResults = async ({
     error: meta.error,
 
     items,
+    filterOptions: buildFilterOptions(allHotels),
 
     pagination: {
       page: safePage,

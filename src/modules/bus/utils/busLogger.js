@@ -3,12 +3,14 @@ import path from "node:path";
 
 const SENSITIVE_FIELD =
   /(authorization|cookie|password|secret|token|key|signature|credential|client.?id|merchant.?id)/i;
+const PRIVATE_PAYLOAD_FIELD =
+  /(?:contact|email|phone|mobile|passport|aadhaar|document|firstname|lastname|middlename|fullname|guestname|passengername|travell?ername|username|nameonid|gstholdername|gstregdaddress|birth|redirecturl|postdata)|^(?:name|age|dob|card|cvv|vpa|address|lanip|wanip|agentcode|admincustidentifier)$/i;
 
 const redact = (value, field = "") => {
   if (["hasToken", "hasClientId"].includes(field) && typeof value === "boolean") {
     return value;
   }
-  if (SENSITIVE_FIELD.test(field)) {
+  if (SENSITIVE_FIELD.test(field) || PRIVATE_PAYLOAD_FIELD.test(field)) {
     return { redacted: true, present: value != null && value !== "" };
   }
   if (Array.isArray(value)) return value.map((item) => redact(item));
@@ -22,7 +24,10 @@ const redact = (value, field = "") => {
 };
 
 // Logging failures must never prevent obtaining or using a supplier session.
-export const logBusEvent = async (event, details = {}) => {
+export const logBusEvent = async (event, details = {}, {
+  operation = "bus_signature",
+  mirrorToConsole = true,
+} = {}) => {
   try {
     const line = JSON.stringify({
       ...redact(details),
@@ -30,7 +35,7 @@ export const logBusEvent = async (event, details = {}) => {
       source: "supplier_api",
       module: "bus",
       supplier: "AKBAR",
-      operation: "bus_signature",
+      operation,
       event,
     });
     const logFile = path.resolve(
@@ -42,7 +47,7 @@ export const logBusEvent = async (event, details = {}) => {
     } catch {
       console.error("[akbar_bus] Could not append bus API exchange log");
     }
-    console.info(line);
+    if (mirrorToConsole) console.info(line);
   } catch {
     // Do not expose the original event (it may contain credentials).
     console.error("[akbar_bus] Could not serialize bus API event");
