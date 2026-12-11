@@ -4,6 +4,7 @@ import {
   sendSuccess,
 } from "../../../../utils/response/ApiResponse.js";
 
+import User from "../../../user/user.model.js";
 import { findOrCreateAndMergeUser } from "../auth.service.js";
 import { createUserSession } from "../../session.service.js";
 
@@ -29,9 +30,9 @@ export const googleLogin = asyncHandler(async (req, res) => {
     } catch (err) {
       if (err.code === 11000 || err.message.includes("duplicate")) {
 
-        user = await User.findOne({
-          $or: [{ email }, { googleId }],
-        });
+        // A concurrent login created/linked the account first: load it by email
+        // (a missing googleId must not be used as a filter, it matches any user).
+        user = await User.findOne({ email: email.toLowerCase().trim() });
       } else {
         throw err;
       }

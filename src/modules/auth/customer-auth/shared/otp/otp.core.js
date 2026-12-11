@@ -14,7 +14,6 @@ const normalizeKey = (key) => {
 
 const buildKey = (type, value) => {
   const normalized = normalizeKey(value);
-
   return `${type}:${normalized}`;
 };
 
