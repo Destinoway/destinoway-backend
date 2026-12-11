@@ -1,4 +1,4 @@
-
+import { ApiError } from "@destinoway/shared";
 
 const otpStore = new Map();
 
@@ -36,16 +36,16 @@ export const verifyOtp = async (type, value, inputOtp) => {
   const record = otpStore.get(key);
 
   if (!record) {
-    throw new Error("OTP not found");
+    throw new ApiError(400, "OTP not found or expired. Please request a new OTP.");
   }
 
-  if (record.expiresAt < Date.now()) {
+  if (record.expiresAt <= Date.now()) {
     otpStore.delete(key);
-    throw new Error("OTP expired");
+    throw new ApiError(400, "OTP expired. Please request a new OTP.");
   }
 
   if (record.otp !== Number(inputOtp)) {
-    throw new Error("Invalid OTP");
+    throw new ApiError(400, "Invalid OTP");
   }
 
   otpStore.delete(key);
