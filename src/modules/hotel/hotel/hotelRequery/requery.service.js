@@ -12,7 +12,7 @@ const totalStayNights = (stay) => {
   }
 };
 
-const bookingRoomDetails = (booking) => {
+const bookingRooms = (booking) => {
   const verified = Array.isArray(booking.verifiedPrice?.roomGroup) ? booking.verifiedPrice.roomGroup : [];
   const snapshots = Array.isArray(booking.priceVerificationSnapshot?.pricing?.rooms)
     ? booking.priceVerificationSnapshot.pricing.rooms
@@ -41,7 +41,10 @@ const bookingRoomDetails = (booking) => {
         .filter(Boolean),
       boardBasis: snapshot?.boardBasis ?? group?.boardBasis?.description ?? null,
       occupancies: snapshot?.occupancies ?? group?.occupancies ?? [],
-      refundable: snapshot?.refundable ?? group?.refundable ?? null,
+      refundable: snapshot?.refundable ?? group?.refundable ??
+        (typeof group?.refundability === "string"
+          ? group.refundability.toLowerCase() === "refundable"
+          : null),
       image: images[0]?.url ?? null,
       images,
     };
@@ -68,12 +71,50 @@ const bookingGuestCounts = ({ rooms, supplierRooms }) => {
   return { adultCount, childCount, totalOccupancy: adultCount === null ? null : adultCount + childCount };
 };
 
-const bookingHistoryFields = (booking) => ({
-  confirmationNumber: booking.supplierBookingDetails?.confirmationNumber ?? null,
-  totalNights: totalStayNights(booking.stay),
-  roomDetails: bookingRoomDetails(booking),
-  ...bookingGuestCounts(booking),
-});
+const bookingHistoryFields = (booking) => {
+  const rooms = bookingRooms(booking);
+  const refundable = booking.priceVerificationSnapshot?.pricing?.refundable ??
+    (rooms.length && rooms.every((room) => typeof room.refundable === "boolean")
+      ? rooms.every((room) => room.refundable)
+      : null);
+
+  return {
+    confirmationNumber: booking.supplierBookingDetails?.confirmationNumber ?? null,
+    totalNights: totalStayNights(booking.stay),
+    refundable,
+    roomDetails: rooms.map(({ refundable, ...room }) => room),
+    ...bookingGuestCounts(booking),
+  };
+};
+
+const omitRefundability = (room) => {
+  if (room == null) return room;
+  const { refundable, refundability, ...fields } = room;
+  return fields;
+};
+
+const bookingDetailFields = (booking) => {
+  const { priceVerificationSnapshot, verifiedPrice } = booking;
+  const pricing = priceVerificationSnapshot?.pricing;
+  return {
+    ...booking,
+    ...(pricing && {
+      priceVerificationSnapshot: {
+        ...priceVerificationSnapshot,
+        pricing: {
+          ...omitRefundability(pricing),
+          ...(Array.isArray(pricing.rooms) && { rooms: pricing.rooms.map(omitRefundability) }),
+        },
+      },
+    }),
+    ...(Array.isArray(verifiedPrice?.roomGroup) && {
+      verifiedPrice: {
+        ...verifiedPrice,
+        roomGroup: verifiedPrice.roomGroup.map(omitRefundability),
+      },
+    }),
+  };
+};
 
 export const getHotelRequeryByUserService = async (
   userId,
@@ -151,5 +192,5 @@ export const getHotelBookingByUserService = async (userId, bookingRefNo) => {
     throw error;
   }
 
-  return { ...booking, ...bookingHistoryFields(booking) };
+  return { ...bookingDetailFields(booking), ...bookingHistoryFields(booking) };
 };
