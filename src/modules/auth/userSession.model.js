@@ -8,7 +8,7 @@ const userSessionSchema = new mongoose.Schema({
   refreshTokenJti: { type: String, required: true, unique: true },
   rotatedTokenJtis: { type: [String], default: [] },
   status: { type: String, enum: ["active", "revoked", "expired", "compromised"], default: "active", index: true },
-  clientType: { type: String, enum: ["customer_app", "admin_dashboard", "staff_dashboard", "other"], required: true },
+  clientType: { type: String, enum: ["customer_app", "captain_app", "admin_dashboard", "staff_dashboard", "other"], required: true },
   createdAt: { type: Date, default: Date.now, required: true },
   lastUsedAt: { type: Date, default: Date.now, required: true },
   expiresAt: { type: Date, required: true, index: true },

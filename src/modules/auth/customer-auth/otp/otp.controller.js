@@ -7,6 +7,7 @@ import {
 
 import { findOrCreateAndMergeUser } from "../auth.service.js";
 import {
+  findOrCreateCaptainUser,
   sendOTPService,
   verifyCaptainRegistrationMobile,
   verifyOTPForRequest,
@@ -27,6 +28,8 @@ export const sendOTP = asyncHandler(async (req, res) => {
 
 export const createVerifyCaptainRegistrationOTPHandler = (
   verifyMobile = verifyCaptainRegistrationMobile,
+  resolveCaptainUser = findOrCreateCaptainUser,
+  createSession = createUserSession,
 ) =>
   asyncHandler(async (req, res) => {
     const { mobile, mobileCountryCode } = parseMobileNumber(
@@ -46,11 +49,26 @@ export const createVerifyCaptainRegistrationOTPHandler = (
       req.ip,
     );
 
-    return sendSuccess(
-      res,
-      "Mobile verified for Captain registration",
-      proof,
+    const user = await resolveCaptainUser(mobile, mobileCountryCode);
+    if (!user.isActive) {
+      return sendError(res, "Account is deactivated", 403);
+    }
+
+    const { accessToken, refreshToken, sessionId } = await createSession(
+      user,
+      "captain_app",
+      req,
     );
+
+    return sendSuccess(res, "Mobile verified for Captain registration", {
+      ...proof,
+      globalUserId: user._id.toString(),
+      mobile: user.mobile,
+      mobileCountryCode: user.mobileCountryCode || mobileCountryCode,
+      accessToken,
+      refreshToken,
+      sessionId,
+    });
   });
 
 export const verifyCaptainRegistrationOTP =

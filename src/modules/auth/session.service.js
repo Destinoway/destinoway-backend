@@ -44,10 +44,15 @@ export const createUserSession = async (user, clientType, req) => {
   return { accessToken: generateAccessToken(user, sessionClaims), refreshToken, sessionId };
 };
 
-const validateLiveUser = async (userId) => {
+const validateLiveUser = async (userId, clientType) => {
   const user = await User.findById(userId).populate({ path: "role", select: "name permissions type isActive" });
   if (!user || !user.isActive) throw new ApiError(401, "Invalid or expired refresh token");
-  if (user.type === "customer") {
+  if (clientType === "captain_app") {
+    // Captain sessions start before cab-backend grants the captain actor (registration in progress),
+    // so only an explicitly revoked captain assignment blocks refresh.
+    const assignment = await getUserActorAssignment(user._id, "captain");
+    if (assignment?.status === "revoked") throw new ApiError(403, "Captain actor assignment is revoked");
+  } else if (user.type === "customer") {
     const assignment = await getUserActorAssignment(user._id, "customer");
     if (!assignment || assignment.status !== "active") throw new ApiError(403, "Customer actor assignment is not active");
   } else if (!user.role?.isActive) {
@@ -86,7 +91,7 @@ export const rotateUserSession = async (token) => {
     throw new ApiError(401, "Invalid refresh token");
   }
 
-  const user = await validateLiveUser(claims.id);
+  const user = await validateLiveUser(claims.id, session.clientType);
   const newJti = randomUUID();
   const newRefreshToken = generateRefreshToken(user, { sessionId: session.sessionId, tokenFamilyId: session.tokenFamilyId, jti: newJti });
   const newClaims = verifyRefreshToken(newRefreshToken);

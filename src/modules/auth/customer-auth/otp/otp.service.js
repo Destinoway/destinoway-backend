@@ -1,6 +1,10 @@
 
 
-import { parseMobileNumber } from "../../../../utils/mobileNumber.js";
+import {
+  assertMobileCountryMatches,
+  parseMobileNumber,
+} from "../../../../utils/mobileNumber.js";
+import User from "../../../user/user.model.js";
 import {
   checkTwilioVerification,
   startTwilioVerification,
@@ -104,6 +108,44 @@ export const issueCaptainRegistrationMobileProof = async (
     mobileVerificationProof: proof,
     expiresInSeconds: CAPTAIN_REGISTRATION_MOBILE_PROOF_TTL_SECONDS,
   };
+};
+
+// Resolve (or create) the global identity for an OTP-verified Captain mobile so a
+// session can be issued. No actor assignment is granted here: the customer actor
+// stays untouched and the captain actor is granted later by cab-backend.
+export const findOrCreateCaptainUser = async (mobile, countryCode) => {
+  const phone = parseMobileNumber(mobile, countryCode);
+  const loadUser = () => User.findOne({ mobile: phone.mobile });
+
+  let user = await loadUser();
+  if (!user) {
+    try {
+      user = await User.create({
+        mobile: phone.mobile,
+        mobileCountryCode: phone.mobileCountryCode,
+        type: "customer",
+        providers: [],
+        isActive: true,
+        isEmailVerified: false,
+        isMobileVerified: true,
+      });
+    } catch (error) {
+      // A concurrent verification may have created the same mobile first.
+      if (error?.code !== 11000) throw error;
+      user = await loadUser();
+      if (!user) throw error;
+    }
+  }
+
+  assertMobileCountryMatches(user, phone.mobileCountryCode);
+
+  if (!user.isMobileVerified) {
+    user.isMobileVerified = true;
+    user.mobileCountryCode = phone.mobileCountryCode;
+    await user.save();
+  }
+
+  return user;
 };
 
 export const verifyCaptainRegistrationMobile = async (

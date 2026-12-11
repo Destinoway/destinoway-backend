@@ -286,7 +286,7 @@ test("Twilio rate-limit rejection remains enforced for non-test verification", a
   assert.equal(requests.length, 2);
 });
 
-test("Captain registration fixed OTP issues the existing mobile-bound proof only", async (t) => {
+test("Captain registration fixed OTP issues the mobile-bound proof and a captain session", async (t) => {
   setDevTestOtpEnvironment(t);
   const protection = createProtection();
   const requests = mockTwilioRequests(t, () => {
@@ -304,6 +304,14 @@ test("Captain registration fixed OTP issues the existing mobile-bound proof only
   }
 
   let observedIp;
+  let resolvedIdentity;
+  let sessionRequest;
+  const captainUser = {
+    _id: "64b7f0f0f0f0f0f0f0f0f0f0",
+    mobile: "9876543210",
+    mobileCountryCode: "+91",
+    isActive: true,
+  };
   const handler = createVerifyCaptainRegistrationOTPHandler(
     (mobile, otp, countryCode, ip) => {
       observedIp = ip;
@@ -314,6 +322,18 @@ test("Captain registration fixed OTP issues the existing mobile-bound proof only
         ip,
         protection,
       );
+    },
+    async (mobile, countryCode) => {
+      resolvedIdentity = { mobile, countryCode };
+      return captainUser;
+    },
+    async (user, clientType) => {
+      sessionRequest = { userId: user._id, clientType };
+      return {
+        accessToken: "captain-access-token",
+        refreshToken: "captain-refresh-token",
+        sessionId: "captain-session-id",
+      };
     },
   );
   const result = await new Promise((resolve, reject) => {
@@ -354,6 +374,12 @@ test("Captain registration fixed OTP issues the existing mobile-bound proof only
     createHash("sha256").update("+919876543210").digest("hex"),
   );
   assert.equal(storedProof.mobileCountryCode, "+91");
+  assert.deepEqual(resolvedIdentity, { mobile: "9876543210", countryCode: "+91" });
+  assert.deepEqual(sessionRequest, { userId: captainUser._id, clientType: "captain_app" });
+  assert.equal(result.body.data.globalUserId, captainUser._id);
+  assert.equal(result.body.data.accessToken, "captain-access-token");
+  assert.equal(result.body.data.refreshToken, "captain-refresh-token");
+  assert.equal(result.body.data.sessionId, "captain-session-id");
   assert.equal(requests.length, 0);
   assert.deepEqual(logCalls, []);
 });
