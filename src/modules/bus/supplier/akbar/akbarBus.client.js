@@ -1,7 +1,7 @@
 import axios from "axios";
 import { randomUUID } from "node:crypto";
 import { timeSupplierCall } from "../../../../utils/apiTiming.js";
-import { logBusEvent } from "../../utils/busLogger.js";
+import { hasPrivateBusCertificationCapture, logBusEvent } from "../../utils/busLogger.js";
 import {
   clearAkbarBusSession,
   getAkbarBusSession,
@@ -70,7 +70,8 @@ export const akbarBusPost = async (path, buildBody, options = {}) => {
         timeout,
       }),
     );
-    const response = process.env.AKBAR_BUS_CAPTURE_EXCHANGES === "true"
+    const response = process.env.AKBAR_BUS_CAPTURE_EXCHANGES === "true" ||
+      hasPrivateBusCertificationCapture()
       ? await captureExchange(path, body, execute)
       : await execute();
 
@@ -114,17 +115,15 @@ const captureExchange = async (path, body, execute) => {
     const response = await execute();
     await log("response", {
       status: response.status,
-      response: structuredResponse(response.data),
+      response: response.data ?? null,
     });
     return response;
   } catch (error) {
     await log("error", {
       status: error.response?.status ?? null,
       errorCode: error.code ?? null,
-      response: structuredResponse(error.response?.data),
+      response: error.response?.data ?? null,
     });
     throw error;
   }
 };
-
-const structuredResponse = (data) => typeof data === "string" ? { redacted: true } : data ?? null;

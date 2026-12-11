@@ -9,11 +9,13 @@ import seatLayoutRoutes from "./seatLayout/seatLayout.routes.js";
 import travelItineraryRoutes from "./travelItinerary/travelItinerary.routes.js";
 import busBookingRoutes from "./bookings/busBooking.routes.js";
 import busPaymentRoutes from "./payments/busPayment.routes.js";
+import { captureBusCertificationRequest } from "./utils/busLogger.js";
 
 // Only mounts each bus sub-module. Routes are defined inside
 // each folder's own *.routes.js file.
 const router = express.Router();
 
+router.use(captureBusCertificationRequest);
 router.use("/signature", signatureRoutes);
 router.use("/stations", stationsRoutes);
 router.use("/search", searchRoutes);
