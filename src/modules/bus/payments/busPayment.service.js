@@ -9,6 +9,10 @@ import { getAkbarBookedBusItinerary } from "./adapters/akbar/getBusItinerary.api
 import { buildAkbarBusCancellation, submitAkbarBusCancellation } from "./adapters/akbar/cancelBooking.api.js";
 
 import { ensureBusBookingRefNo, busBookingIdFilter } from "../bookings/busBookingRefNo.js";
+import {
+  registerBusCertificationPaymentOrder,
+  runWithBusCertificationPaymentOrder,
+} from "../utils/busLogger.js";
 
 const fail = (message, statusCode = 409) => {
   const error = new Error(message);
@@ -102,6 +106,7 @@ export const createBusPaymentOrder = async ({ bookingId, userId }) => {
   const booking = await getOwned(bookingId, userId);
   checkHold(booking);
   if (booking.paymentStatus === "order_created" && booking.razorpayOrderId) {
+    registerBusCertificationPaymentOrder(booking.razorpayOrderId);
     return { ...(await state(booking)), checkout: { keyId: process.env.RAZORPAY_KEY_ID, orderId: booking.razorpayOrderId, amount: minorUnits(booking.customerAmount), currency: "INR" } };
   }
   if (booking.paymentStatus !== "unpaid") fail("Bus payment order is already being processed");
@@ -137,6 +142,7 @@ export const createBusPaymentOrder = async ({ bookingId, userId }) => {
     claimed.razorpayOrderId = order.id;
     claimed.paymentStatus = "order_created";
     await claimed.save();
+    registerBusCertificationPaymentOrder(order.id);
     return { ...(await state(claimed)), checkout: { keyId: process.env.RAZORPAY_KEY_ID, orderId: order.id, amount: order.amount, currency: order.currency } };
   } catch (error) {
     // An order may exist remotely if persistence failed. Keep the lock in that
@@ -263,7 +269,8 @@ export const handleBusPaymentCapturedWebhook = async (payment) => {
   const booking = await BusBooking.findOne({ razorpayOrderId: payment.order_id });
   if (!booking) return;
   if (payment.status !== "captured" || payment.amount !== minorUnits(booking.customerAmount) || payment.currency !== "INR") return;
-  await completeCapturedPayment(booking, payment.id);
+  await runWithBusCertificationPaymentOrder(payment.order_id, () =>
+    completeCapturedPayment(booking, payment.id));
 };
 
 export const handleBusRefundProcessedWebhook = async (refund) => {
