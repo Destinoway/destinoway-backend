@@ -310,6 +310,12 @@ test("Captain registration fixed OTP issues the mobile-bound proof and a captain
     _id: "64b7f0f0f0f0f0f0f0f0f0f0",
     mobile: "9876543210",
     mobileCountryCode: "+91",
+    name: "Existing Captain",
+    email: "captain@example.com",
+    dateOfBirth: new Date("1990-01-15"),
+    gender: "male",
+    city: "Jaipur",
+    state: "Rajasthan",
     isActive: true,
   };
   const handler = createVerifyCaptainRegistrationOTPHandler(
@@ -325,7 +331,7 @@ test("Captain registration fixed OTP issues the mobile-bound proof and a captain
     },
     async (mobile, countryCode) => {
       resolvedIdentity = { mobile, countryCode };
-      return captainUser;
+      return { user: captainUser, created: false };
     },
     async (user, clientType) => {
       sessionRequest = { userId: user._id, clientType };
@@ -377,6 +383,15 @@ test("Captain registration fixed OTP issues the mobile-bound proof and a captain
   assert.deepEqual(resolvedIdentity, { mobile: "9876543210", countryCode: "+91" });
   assert.deepEqual(sessionRequest, { userId: captainUser._id, clientType: "captain_app" });
   assert.equal(result.body.data.globalUserId, captainUser._id);
+  assert.equal(result.body.data.existingUser, true);
+  assert.equal(result.body.data.gender, "male");
+  assert.equal(result.body.data.city, "Jaipur");
+  assert.equal(result.body.data.state, "Rajasthan");
+  assert.equal(result.body.data.avatar, null);
+  assert.equal(result.body.data.isEmailVerified, false);
+  assert.equal(result.body.data.name, "Existing Captain");
+  assert.equal(result.body.data.email, "captain@example.com");
+  assert.deepEqual(result.body.data.dateOfBirth, captainUser.dateOfBirth);
   assert.equal(result.body.data.accessToken, "captain-access-token");
   assert.equal(result.body.data.refreshToken, "captain-refresh-token");
   assert.equal(result.body.data.sessionId, "captain-session-id");

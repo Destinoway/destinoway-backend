@@ -49,7 +49,10 @@ export const createVerifyCaptainRegistrationOTPHandler = (
       req.ip,
     );
 
-    const user = await resolveCaptainUser(mobile, mobileCountryCode);
+    const { user, created } = await resolveCaptainUser(
+      mobile,
+      mobileCountryCode,
+    );
     if (!user.isActive) {
       return sendError(res, "Account is deactivated", 403);
     }
@@ -63,8 +66,19 @@ export const createVerifyCaptainRegistrationOTPHandler = (
     return sendSuccess(res, "Mobile verified for Captain registration", {
       ...proof,
       globalUserId: user._id.toString(),
+      // true when this mobile already belonged to an app user, so the Captain
+      // app can prefill the registration form from the profile below.
+      existingUser: !created,
       mobile: user.mobile,
       mobileCountryCode: user.mobileCountryCode || mobileCountryCode,
+      name: user.name || null,
+      email: user.email || null,
+      dateOfBirth: user.dateOfBirth || null,
+      gender: user.gender || null,
+      city: user.city || null,
+      state: user.state || null,
+      avatar: user.avatar || null,
+      isEmailVerified: user.isEmailVerified ?? false,
       accessToken,
       refreshToken,
       sessionId,
