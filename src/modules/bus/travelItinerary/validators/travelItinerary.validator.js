@@ -13,7 +13,7 @@ export const validateBusTravelItinerary = (req, res, next) => {
   if (!Array.isArray(travellers) || travellers.length !== seats.length) return badRequest(res, "provide one passenger per seat");
   if (![buid, duid].every((value) => (typeof value === "string" && /^\d+$/.test(value)) || (Number.isSafeInteger(value) && value > 0))) return badRequest(res, "buid and duid must be positive IDs");
   const validPassenger = (passenger) => typeof passenger?.title === "string" && ["MR", "MS", "MRS"].includes(passenger.title.toUpperCase()) &&
-    text(passenger.firstName, 80) && text(passenger.lastName, 80) &&
+    text(passenger.firstName, 80) && (passenger.lastName === undefined || (typeof passenger.lastName === "string" && passenger.lastName.length <= 80)) &&
     Number.isInteger(passenger.age) && passenger.age >= 12 && passenger.age <= 120;
   if (!travellers.every(validPassenger)) return badRequest(res, "valid adult passenger details are required");
   if (!contact || !text(contact.email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) || !/^\d{10}$/.test(contact.phone)) return badRequest(res, "valid email and 10-digit phone are required");

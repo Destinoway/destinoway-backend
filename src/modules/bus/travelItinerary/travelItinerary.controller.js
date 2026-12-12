@@ -13,7 +13,7 @@ export const createBusTravelItinerary = asyncHandler(async (req, res) => {
     passengers: (passengers ?? [passenger]).map((traveller) => ({
       ...traveller,
       firstName: traveller.firstName.trim(),
-      lastName: traveller.lastName.trim(),
+      lastName: (traveller.lastName ?? "").trim(),
     })),
     contact: { email: contact.email.trim(), phone: contact.phone },
     userId: req.user._id,
