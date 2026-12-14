@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import { createHash } from "node:crypto";
+import test from "node:test";
 import twilio from "twilio";
-import MobileVerificationProof from "../src/modules/internalIdentity/mobileVerificationProof.model.js";
 import {
-  sendOTP,
   createVerifyCaptainRegistrationOTPHandler,
+  sendOTP,
 } from "../src/modules/auth/customer-auth/otp/otp.controller.js";
 import {
   sendOTPService,
@@ -18,6 +17,7 @@ import {
   protectOtpVerification,
   readOtpVerificationPolicy,
 } from "../src/modules/auth/customer-auth/otp/otpVerificationAbuseProtection.js";
+import MobileVerificationProof from "../src/modules/internalIdentity/mobileVerificationProof.model.js";
 import { createOtpAbuseTestStore } from "./helpers/otp-abuse-test-store.js";
 
 const DEV_TEST_OTP_ENV = [
@@ -87,12 +87,14 @@ const mockTwilioRequests = (t, respond) => {
   return requests;
 };
 
-const twilioApprovalForCode = (approvedCode = "123456") => (options) => ({
-  statusCode: 200,
-  body: {
-    status: options.data.Code === approvedCode ? "approved" : "pending",
-  },
-});
+const twilioApprovalForCode =
+  (approvedCode = "123456") =>
+  (options) => ({
+    statusCode: 200,
+    body: {
+      status: options.data.Code === approvedCode ? "approved" : "pending",
+    },
+  });
 
 const createProtection = ({
   store = createOtpAbuseTestStore(),
@@ -115,8 +117,13 @@ const createProtection = ({
     },
   });
 
-const verify = (protection, mobile, code, countryCode = "+91", ip = "203.0.113.10") =>
-  verifyOTPService(mobile, code, countryCode, ip, protection);
+const verify = (
+  protection,
+  mobile,
+  code,
+  countryCode = "+91",
+  ip = "203.0.113.10",
+) => verifyOTPService(mobile, code, countryCode, ip, protection);
 
 test("DEV OTP send preserves the existing success response without returning the code", async (t) => {
   setDevTestOtpEnvironment(t);
@@ -192,10 +199,9 @@ test("consumed mock OTP becomes usable again only after its configured expiry", 
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
   await verify(protection, "9876543210", "123456");
-  await assert.rejects(
-    verify(protection, "9876543210", "123456"),
-    { statusCode: 400 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "123456"), {
+    statusCode: 400,
+  });
   now += 10_001;
   await verify(protection, "9876543210", "123456");
   assert.equal(requests.length, 0);
@@ -206,10 +212,9 @@ test("wrong DEV test OTP continues through Twilio verification", async (t) => {
   const protection = createProtection();
   const requests = mockTwilioRequests(t, twilioApprovalForCode("654321"));
 
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 400 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 400,
+  });
 
   assert.equal(requests.length, 1);
   assert.equal(requests[0].data.To, "+919876543210");
@@ -220,10 +225,9 @@ test("disabled test OTP configuration does not intercept Twilio verification", a
   const protection = createProtection();
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 400 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 400,
+  });
 
   assert.equal(requests.length, 1);
 });
@@ -234,10 +238,9 @@ test("DEV OTP ignores the legacy configurable code and always uses the fixed cod
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
   await verify(protection, "9876543210", "123456");
-  await assert.rejects(
-    verify(protection, "9876543211", "998371"),
-    { statusCode: 400 },
-  );
+  await assert.rejects(verify(protection, "9876543211", "998371"), {
+    statusCode: 400,
+  });
   assert.equal(requests.length, 1);
 });
 
@@ -255,14 +258,12 @@ test("enabled test OTP rejects UAT, production, and unknown application environm
   ]) {
     if (environment === undefined) delete process.env.APP_ENV;
     else process.env.APP_ENV = environment;
-    await assert.rejects(
-      verify(protection, "9876543210", "123456"),
-      { statusCode: 503 },
-    );
-    await assert.rejects(
-      sendOTPService("9876543210", "+91"),
-      { statusCode: 503 },
-    );
+    await assert.rejects(verify(protection, "9876543210", "123456"), {
+      statusCode: 503,
+    });
+    await assert.rejects(sendOTPService("9876543210", "+91"), {
+      statusCode: 503,
+    });
   }
 
   assert.equal(requests.length, 0);
@@ -278,10 +279,9 @@ test("Twilio rate-limit rejection remains enforced for non-test verification", a
     return { statusCode: 200, body: { status: "approved" } };
   });
 
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 429 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 429,
+  });
   await verify(protection, "9876543210", "123456");
   assert.equal(requests.length, 2);
 });
@@ -380,8 +380,14 @@ test("Captain registration fixed OTP issues the mobile-bound proof and a captain
     createHash("sha256").update("+919876543210").digest("hex"),
   );
   assert.equal(storedProof.mobileCountryCode, "+91");
-  assert.deepEqual(resolvedIdentity, { mobile: "9876543210", countryCode: "+91" });
-  assert.deepEqual(sessionRequest, { userId: captainUser._id, clientType: "captain_app" });
+  assert.deepEqual(resolvedIdentity, {
+    mobile: "9876543210",
+    countryCode: "+91",
+  });
+  assert.deepEqual(sessionRequest, {
+    userId: captainUser._id,
+    clientType: "captain_app",
+  });
   assert.equal(result.body.data.globalUserId, captainUser._id);
   assert.equal(result.body.data.existingUser, true);
   assert.equal(result.body.data.gender, "male");
@@ -406,14 +412,12 @@ test("per-mobile verification request limit uses a normalized mobile", async (t)
   });
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 400 },
-  );
-  await assert.rejects(
-    verify(protection, "+91 (987) 654-3210", "123456"),
-    { statusCode: 429 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 400,
+  });
+  await assert.rejects(verify(protection, "+91 (987) 654-3210", "123456"), {
+    statusCode: 429,
+  });
   assert.equal(requests.length, 1);
 });
 
@@ -424,13 +428,7 @@ test("per-IP request limit applies across mobile numbers", async (t) => {
   });
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  await verify(
-    protection,
-    "9876543210",
-    "123456",
-    "+91",
-    "2001:db8::1",
-  );
+  await verify(protection, "9876543210", "123456", "+91", "2001:db8::1");
   await verify(
     protection,
     "9876543211",
@@ -439,13 +437,7 @@ test("per-IP request limit applies across mobile numbers", async (t) => {
     "2001:0db8:0:0:0:0:0:1",
   );
   await assert.rejects(
-    verify(
-      protection,
-      "9876543212",
-      "123456",
-      "+91",
-      "2001:0db8:0:0:0:0:0:1",
-    ),
+    verify(protection, "9876543212", "123456", "+91", "2001:0db8:0:0:0:0:0:1"),
     { statusCode: 429 },
   );
   assert.equal(requests.length, 2);
@@ -464,10 +456,9 @@ test("isolated mock load exercise accepts the configured DEV test volume", async
   for (let attempt = 0; attempt < 50; attempt += 1) {
     await verify(requestsPerMobile, "9876543210", "123456");
   }
-  await assert.rejects(
-    verify(requestsPerMobile, "9876543210", "123456"),
-    { statusCode: 429 },
-  );
+  await assert.rejects(verify(requestsPerMobile, "9876543210", "123456"), {
+    statusCode: 429,
+  });
   assert.equal(mobileRequests.length, 50);
 
   const requestsPerIp = createProtection({
@@ -501,10 +492,9 @@ test("per-IP request limit is shared by mock and Twilio verification", async (t)
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
   await verify(protection, "9876543210", "123456");
-  await assert.rejects(
-    verify(protection, "9876543211", "654321"),
-    { statusCode: 429 },
-  );
+  await assert.rejects(verify(protection, "9876543211", "654321"), {
+    statusCode: 429,
+  });
   assert.equal(requests.length, 0);
 });
 
@@ -517,21 +507,9 @@ test("customer login and profile verification use Express's trusted client IP", 
     headers: { "x-forwarded-for": "198.51.100.10" },
   };
 
-  await verifyOTPForRequest(
-    request,
-    "9876543210",
-    "123456",
-    "+91",
-    protection,
-  );
+  await verifyOTPForRequest(request, "9876543210", "123456", "+91", protection);
   await assert.rejects(
-    verifyOTPForRequest(
-      request,
-      "9876543211",
-      "123456",
-      "+91",
-      protection,
-    ),
+    verifyOTPForRequest(request, "9876543211", "123456", "+91", protection),
     { statusCode: 429 },
   );
   assert.equal(requests.length, 1);
@@ -552,15 +530,13 @@ test("failed attempts trigger temporary lockout which expires", async (t) => {
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    await assert.rejects(
-      verify(protection, "9876543210", "000000"),
-      { statusCode: 400 },
-    );
+    await assert.rejects(verify(protection, "9876543210", "000000"), {
+      statusCode: 400,
+    });
   }
-  await assert.rejects(
-    verify(protection, "9876543210", "123456"),
-    { statusCode: 429 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "123456"), {
+    statusCode: 429,
+  });
 
   now += 10_001;
   await verify(protection, "9876543210", "123456");
@@ -574,23 +550,19 @@ test("successful verification clears failed-attempt counters", async (t) => {
   });
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 400 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 400,
+  });
   await verify(protection, "9876543210", "123456");
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 400 },
-  );
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 400 },
-  );
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 429 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 400,
+  });
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 400,
+  });
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 429,
+  });
   assert.equal(requests.length, 4);
 });
 
@@ -605,7 +577,10 @@ test("concurrent fixed OTP checks only allow one successful consumption", async 
     verify(protection, "9876543210", "123456"),
     verify(protection, "9876543210", "123456"),
   ]);
-  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(
+    results.filter((result) => result.status === "fulfilled").length,
+    1,
+  );
   assert.equal(
     results.filter(
       (result) =>
@@ -623,14 +598,11 @@ test("per-mobile verification lease prevents concurrent failed-attempt bypass", 
   });
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
 
-  await assert.rejects(
-    verify(protection, "9876543210", "000000"),
-    { statusCode: 400 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "000000"), {
+    statusCode: 400,
+  });
   const simultaneous = await Promise.allSettled(
-    Array.from({ length: 5 }, () =>
-      verify(protection, "9876543210", "000000"),
-    ),
+    Array.from({ length: 5 }, () => verify(protection, "9876543210", "000000")),
   );
   assert.equal(requests.length, 2);
   assert.equal(
@@ -640,10 +612,9 @@ test("per-mobile verification lease prevents concurrent failed-attempt bypass", 
     ).length,
     4,
   );
-  await assert.rejects(
-    verify(protection, "9876543210", "123456"),
-    { statusCode: 429 },
-  );
+  await assert.rejects(verify(protection, "9876543210", "123456"), {
+    statusCode: 429,
+  });
 });
 
 test("failed Captain registration verification never issues a proof", async (t) => {
@@ -672,17 +643,11 @@ test("invalid limits and shared-store failures fail closed", async (t) => {
   setDevTestOtpEnvironment(t, {
     OTP_MAX_FAILED_ATTEMPTS: "-1",
   });
-  assert.throws(
-    () => readOtpVerificationPolicy(),
-    { statusCode: 503 },
-  );
+  assert.throws(() => readOtpVerificationPolicy(), { statusCode: 503 });
 
   delete process.env.OTP_MAX_FAILED_ATTEMPTS;
   process.env.OTP_VERIFICATION_LOCK_TTL_SECONDS = "59";
-  assert.throws(
-    () => readOtpVerificationPolicy(),
-    { statusCode: 503 },
-  );
+  assert.throws(() => readOtpVerificationPolicy(), { statusCode: 503 });
   delete process.env.OTP_VERIFICATION_LOCK_TTL_SECONDS;
   process.env.OTP_ABUSE_REDIS_SHARED = "false";
   const requests = mockTwilioRequests(t, twilioApprovalForCode());
@@ -703,9 +668,8 @@ test("invalid limits and shared-store failures fail closed", async (t) => {
     throw new Error("storage unavailable");
   };
   const brokenProtection = createProtection({ store: brokenStore });
-  await assert.rejects(
-    verify(brokenProtection, "9876543210", "123456"),
-    { statusCode: 503 },
-  );
+  await assert.rejects(verify(brokenProtection, "9876543210", "123456"), {
+    statusCode: 503,
+  });
   assert.equal(requests.length, 0);
 });
