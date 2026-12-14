@@ -28,24 +28,14 @@ export const createOtpAbuseTestStore = (getNow = () => Date.now()) => {
     });
 
     if (failures >= policy.maxFailedAttempts) {
-      lockoutsByMobile.set(
-        mobileId,
-        now + policy.lockoutSeconds * 1000,
-      );
+      lockoutsByMobile.set(mobileId, now + policy.lockoutSeconds * 1000);
       return "locked";
     }
     return "failed";
   };
 
   return {
-    async begin({
-      mobileId,
-      ipId,
-      token,
-      mockCandidate,
-      now,
-      policy,
-    }) {
+    async begin({ mobileId, ipId, token, mockCandidate, now, policy }) {
       const mobileRequests = recentRequests(
         requestsByMobile,
         mobileId,
@@ -84,13 +74,7 @@ export const createOtpAbuseTestStore = (getNow = () => Date.now()) => {
       });
       return "ok";
     },
-    async succeed({
-      mobileId,
-      token,
-      mockCandidate,
-      policy,
-      now,
-    }) {
+    async succeed({ mobileId, token, mockCandidate, policy, now }) {
       const lock = locksByMobile.get(mobileId);
       if (!lock || lock.token !== token || lock.expiresAt <= now) return "lost";
 
