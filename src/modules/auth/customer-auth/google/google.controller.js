@@ -7,32 +7,35 @@ import {
 import User from "../../../user/user.model.js";
 import { findOrCreateAndMergeUser } from "../auth.service.js";
 import { createUserSession } from "../../session.service.js";
+import { GoogleAuthError, verifyGoogleIdToken } from "./googleIdToken.service.js";
 
-export const googleLogin = asyncHandler(async (req, res) => {
+export const createGoogleLoginHandler = ({
+  verifyIdToken = verifyGoogleIdToken,
+  resolveUser = findOrCreateAndMergeUser,
+  createSession = createUserSession,
+} = {}) => asyncHandler(async (req, res) => {
   try {
-    const { email, name, image, googleId } = req.body;
-
-
-    if (!email) {
-      return sendError(res, "Email is required", 400);
-    }
+    // Only the verified token says who this is. Any email or googleId sent in
+    // the body is ignored, otherwise anyone could log in as any customer.
+    const { email, name, avatar, googleId } = await verifyIdToken(
+      req.body?.idToken,
+    );
 
     let user;
 
     try {
-      user = await findOrCreateAndMergeUser({
+      user = await resolveUser({
         email,
         name,
-        avatar: image,
+        avatar,
         googleId,
         provider: "google",
       });
     } catch (err) {
       if (err.code === 11000 || err.message.includes("duplicate")) {
 
-        // A concurrent login created/linked the account first: load it by email
-        // (a missing googleId must not be used as a filter, it matches any user).
-        user = await User.findOne({ email: email.toLowerCase().trim() });
+        // A concurrent login created/linked the account first: load it by email.
+        user = await User.findOne({ email });
       } else {
         throw err;
       }
@@ -46,7 +49,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
       return sendError(res, "Account is deactivated", 403);
     }
 
-    const { accessToken, refreshToken, sessionId } = await createUserSession(user, "customer_app", req);
+    const { accessToken, refreshToken, sessionId } = await createSession(user, "customer_app", req);
 
 
     return sendSuccess(res, "Google login successful", {
@@ -67,7 +70,12 @@ export const googleLogin = asyncHandler(async (req, res) => {
       profilePopupDismissed: user.profilePopupDismissed,
     });
   } catch (err) {
+    if (err instanceof GoogleAuthError) {
+      return sendError(res, err.message, err.statusCode);
+    }
 
     return sendError(res, "Google login failed", 500);
   }
 });
+
+export const googleLogin = createGoogleLoginHandler();
