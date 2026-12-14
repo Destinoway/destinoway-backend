@@ -80,23 +80,34 @@ test("OTP login saves the calling code and rejects accounts belonging to another
   await assert.rejects(findOrCreateAndMergeUser({ mobile: "7700900123", mobileCountryCode: "+44", provider: "otp" }), { statusCode: 400 });
 });
 
-test("profile number/code changes clear verification and preserve the saved code when omitted", async (t) => {
-  const existing = { mobile: "7700900123", mobileCountryCode: "+44" };
+test("profile update refuses an unverified mobile number or country code", async (t) => {
+  let existing = { mobile: "7700900123", mobileCountryCode: "+44" };
   t.mock.method(User, "findById", async () => existing);
-  let saved;
+  const saved = [];
   t.mock.method(User, "findByIdAndUpdate", async (_id, update) => {
-    saved = update.$set;
-    return { name: "Test", ...saved, save: async () => {} };
+    saved.push(update.$set);
+    return { name: "Test", ...update.$set, save: async () => {} };
   });
-  await updateProfileService("id", { mobile: "7700900456", isMobileVerified: true });
-  assert.equal(saved.mobileCountryCode, "+44");
-  assert.equal(saved.isMobileVerified, false);
-  await updateProfileService("id", { mobileCountryCode: "+1" });
-  assert.equal(saved.mobileCountryCode, "+1");
-  assert.equal(saved.mobile, "7700900123");
+
+  for (const change of [
+    { mobile: "7700900456", isMobileVerified: true },
+    { mobileCountryCode: "+1" },
+    { mobile: "7700900123", mobileCountryCode: "+91" },
+  ]) {
+    await assert.rejects(updateProfileService("id", { name: "New", ...change }), { statusCode: 400 });
+  }
+  assert.equal(saved.length, 0);
+
+  // The profile form sends the saved number back without its country code.
+  await updateProfileService("id", { name: "New", mobile: "7700900123" });
+  await updateProfileService("id", { name: "New", mobile: "+44 7700 900123", mobileCountryCode: "+44" });
+  assert.deepEqual(saved, [{ name: "New" }, { name: "New" }]);
+
+  existing = {};
+  await assert.rejects(updateProfileService("id", { mobile: "9876543210" }), { statusCode: 400 });
 });
 
-test("profile updates ignore protected fields and keep email unverified after a change", async (t) => {
+test("profile updates ignore protected fields", async (t) => {
   const existing = { email: "old@example.com", mobile: "9876543210", mobileCountryCode: "+91" };
   t.mock.method(User, "findById", async () => existing);
   let saved;
@@ -107,7 +118,6 @@ test("profile updates ignore protected fields and keep email unverified after a 
 
   await updateProfileService("id", {
     name: "Updated",
-    email: " NEW@example.com ",
     role: "admin-role",
     type: "admin",
     isActive: false,
@@ -120,9 +130,7 @@ test("profile updates ignore protected fields and keep email unverified after a 
   });
 
   assert.equal(saved.name, "Updated");
-  assert.equal(saved.email, "new@example.com");
-  assert.equal(saved.isEmailVerified, false);
-  for (const field of ["role", "type", "isActive", "providers", "googleId", "refreshToken", "password", "isMobileVerified"]) {
+  for (const field of ["role", "type", "isActive", "providers", "googleId", "refreshToken", "password", "isEmailVerified", "isMobileVerified"]) {
     assert.equal(Object.hasOwn(saved, field), false, `${field} must not be updated`);
   }
 });

@@ -1,3 +1,4 @@
+import { ApiError } from "@destinoway/shared";
 import User from "../../../user/user.model.js";
 import { parseMobileNumber } from "../../../../utils/mobileNumber.js";
 
@@ -60,12 +61,14 @@ export const updateProfileService = async (userId, payload) => {
   if (!existing) throw new Error("User not found");
 
   if (payload.email !== undefined) {
-    payload.email = payload.email.toLowerCase().trim();
-    if (payload.email !== existing.email) {
-      payload.isEmailVerified = false;
-    } else {
-      delete payload.email;
+    // Login finds accounts by email, so an unproven email here would let this
+    // user share the account of whoever owns it. Only the OTP endpoint
+    // (POST /customer/profile/email/verify) may change it.
+    const email = String(payload.email ?? "").toLowerCase().trim();
+    if (email !== (existing.email || "")) {
+      throw new ApiError(400, "Please verify the new email with OTP before saving.");
     }
+    delete payload.email;
   }
 
   if (payload.mobile !== undefined || payload.mobileCountryCode !== undefined) {
@@ -77,9 +80,11 @@ export const updateProfileService = async (userId, payload) => {
       existing.mobile !== phone.mobile ||
       (existing.mobileCountryCode || "+91") !== phone.mobileCountryCode
     ) {
-      payload.isMobileVerified = false;
+      // Same reason as email above: login also finds accounts by mobile.
+      throw new ApiError(400, "Please verify the new mobile number with OTP before saving.");
     }
-    Object.assign(payload, phone);
+    delete payload.mobile;
+    delete payload.mobileCountryCode;
   }
 
   const user = await User.findByIdAndUpdate(
