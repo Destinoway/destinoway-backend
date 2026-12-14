@@ -23,6 +23,7 @@ import busRoutes from "./modules/bus/bus.routes.js";
 import { adminBusBookingRoutes } from "./modules/bus/bookings/busBooking.routes.js";
 import adminBusMarkupRoutes from "./modules/bus/busMarkup.routes.js";
 import { adminPopularBusRoutes } from "./modules/bus/popularRoutes/popularRoute.routes.js";
+import popularHotelDestinations, { adminPopularHotelDestinations } from "./modules/hotel/hotel/popularDestinations/popularDestination.routes.js";
 //import dashboardhotelsearch from "./modules/dashboardHotels/hotel.routes.js";
 import masterRoutes from "./modules/master-data/masterData.routes.js";
 
@@ -129,6 +130,8 @@ app.use("/api/v1/admin", adminHotelBookingRoutes);
 app.use("/api/v1/admin/bus-bookings", adminBusBookingRoutes);
 app.use("/api/v1/admin/bus-markup", adminBusMarkupRoutes);
 app.use("/api/v1/admin/bus/popular-routes", adminPopularBusRoutes);
+app.use("/api/v1/hotel/popular-destinations", popularHotelDestinations);
+app.use("/api/v1/admin/hotel/popular-destinations", adminPopularHotelDestinations);
 
 app.use("/api/v1/masterData", masterRoutes);
 app.use("/api/v1/customer", customerProfileRoutes);
