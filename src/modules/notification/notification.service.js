@@ -4,6 +4,7 @@ import NotificationDevice from "./notificationDevice.model.js";
 import { Notification, NotificationRead } from "./notification.model.js";
 
 const FCM_BATCH_SIZE = 100;
+const READ_ALL_BATCH_SIZE = 500;
 const UNREGISTERED_TARGETS = new Set([
   "messaging/installation-id-not-registered",
   "messaging/registration-token-not-registered",
@@ -99,6 +100,29 @@ export async function markNotificationRead(user, notificationId) {
     { upsert: true, returnDocument: "after" },
   );
   return { id: notificationId, readAt: receipt.readAt };
+}
+
+export async function markAllNotificationsRead(user) {
+  const readAt = new Date();
+  const cursor = Notification.find(inboxFilter(user)).select("_id").lean().cursor();
+  let marked = 0;
+
+  try {
+    await cursor.eachAsync(async (items) => {
+      const result = await NotificationRead.bulkWrite(items.map(({ _id }) => ({
+        updateOne: {
+          filter: { userId: user._id, notificationId: _id },
+          update: { $setOnInsert: { readAt } },
+          upsert: true,
+        },
+      })), { ordered: false });
+      marked += result.upsertedCount;
+    }, { batchSize: READ_ALL_BATCH_SIZE });
+  } finally {
+    await cursor.close();
+  }
+
+  return { marked, readAt };
 }
 
 export async function sendToCustomer(userId, { title, body, data }) {

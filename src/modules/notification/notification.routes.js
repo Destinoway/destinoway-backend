@@ -4,6 +4,7 @@ import { protectCustomer } from "../../middleware/customerAuth.middleware.js";
 import {
   getNotificationUnreadCount,
   listNotifications,
+  readAllNotifications,
   readNotification,
   registerDevice,
   requireNotificationCustomer,
@@ -17,6 +18,7 @@ export const adminNotificationRoutes = express.Router();
 router.use(protectCustomer, requireNotificationCustomer);
 router.get("/", listNotifications);
 router.get("/unread-count", getNotificationUnreadCount);
+router.post("/read-all", readAllNotifications);
 router.post("/:id/read", readNotification);
 router.post("/devices", registerDevice);
 router.delete("/devices/:id", unregisterDevice);

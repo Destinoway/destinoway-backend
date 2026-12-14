@@ -7,6 +7,7 @@ import {
   deleteDeviceRegistration,
   getInbox,
   getUnreadCount,
+  markAllNotificationsRead,
   markNotificationRead,
   publishNotification,
   upsertDeviceRegistration,
@@ -45,6 +46,11 @@ export const readNotification = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Notification not found");
   }
   return sendSuccess(res, "Notification marked as read", data);
+});
+
+export const readAllNotifications = asyncHandler(async (req, res) => {
+  const data = await markAllNotificationsRead(req.user);
+  return sendSuccess(res, "All notifications marked as read", data);
 });
 
 export const registerDevice = asyncHandler(async (req, res) => {
