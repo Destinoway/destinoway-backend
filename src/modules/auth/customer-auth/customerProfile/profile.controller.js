@@ -40,7 +40,7 @@ export const verifyProfileEmail = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
   if (!user) return sendError(res, "User not found", 404);
 
-  if (user.email === email) {
+  if (user.email === email && user.isEmailVerified) {
     return sendSuccess(res, "Email already linked", serializeCustomerProfile(user));
   }
 
