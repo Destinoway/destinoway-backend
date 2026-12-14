@@ -4,22 +4,27 @@ import {
   sendSuccess,
 } from "../../../../utils/response/ApiResponse.js";
 
-import { getProfileService, updateProfileService } from "./profile.service.js";
+import {
+  getProfileService,
+  serializeCustomerProfile,
+  updateProfileService,
+} from "./profile.service.js";
 
-import { normalizeMobile } from "../../../../utils/normalizeMobile.js";
+import { parseMobileNumber } from "../../../../utils/mobileNumber.js";
+import { verifyOTPForRequest } from "../otp/otp.service.js";
 import User from "../../../user/user.model.js";
 import { verifyOtp } from "../shared/otp/otp.core.js";
 
 export const getProfile = asyncHandler(async (req, res) => {
   const user = await getProfileService(req.user._id);
-  return sendSuccess(res, "Profile fetched", user);
+  return sendSuccess(res, "Profile fetched", serializeCustomerProfile(user));
 });
 
 export const updateProfile = asyncHandler(async (req, res) => {
 
   const user = await updateProfileService(req.user._id, req.body);
 
-  return sendSuccess(res, "Profile updated", user);
+  return sendSuccess(res, "Profile updated", serializeCustomerProfile(user));
 });
 
 export const verifyProfileEmail = asyncHandler(async (req, res) => {
@@ -36,7 +41,7 @@ export const verifyProfileEmail = asyncHandler(async (req, res) => {
   if (!user) return sendError(res, "User not found", 404);
 
   if (user.email === email) {
-    return sendSuccess(res, "Email already linked", user);
+    return sendSuccess(res, "Email already linked", serializeCustomerProfile(user));
   }
 
   const existing = await User.findOne({ email });
@@ -65,20 +70,20 @@ export const verifyProfileEmail = asyncHandler(async (req, res) => {
 });
 
 export const verifyProfileMobile = asyncHandler(async (req, res) => {
-  const mobile = normalizeMobile(req.body.mobile);
+  const { mobile, mobileCountryCode } = parseMobileNumber(req.body.mobile, req.body.mobileCountryCode);
   const { otp } = req.body;
 
   if (!mobile || !otp) {
     return sendError(res, "Mobile & OTP required", 400);
   }
 
-  await verifyOtp("mobile", mobile, otp);
+  await verifyOTPForRequest(req, mobile, otp, mobileCountryCode);
 
   const user = await User.findById(req.user._id);
   if (!user) return sendError(res, "User not found", 404);
 
-  if (user.mobile === mobile) {
-    return sendSuccess(res, "Mobile already linked", user);
+  if (user.mobile === mobile && (user.mobileCountryCode || "+91") === mobileCountryCode && user.isMobileVerified) {
+    return sendSuccess(res, "Mobile already linked", serializeCustomerProfile(user));
   }
 
   const existing = await User.findOne({ mobile });
@@ -88,6 +93,7 @@ export const verifyProfileMobile = asyncHandler(async (req, res) => {
   }
 
   user.mobile = mobile;
+  user.mobileCountryCode = mobileCountryCode;
   user.isMobileVerified = true;
 
   if (!user.providers.includes("otp")) {
@@ -101,6 +107,7 @@ export const verifyProfileMobile = asyncHandler(async (req, res) => {
   return sendSuccess(res, "Mobile linked successfully", {
     _id: user._id,
     mobile: user.mobile,
+    mobileCountryCode: user.mobileCountryCode,
     isMobileVerified: user.isMobileVerified,
     profileCompleted: user.profileCompleted,
   });

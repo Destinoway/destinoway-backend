@@ -59,6 +59,6 @@ export const createCMSValidation = Joi.object({
 });
 
 export const updateCMSValidation = createCMSValidation.fork(
-  ["title", "slug"],
+  ["title", "slug", "entityType"],
   (field) => field.optional(),
 );

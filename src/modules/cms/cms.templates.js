@@ -19,6 +19,7 @@ export const CMS_TEMPLATES = {
 export const CMS_ENTITY_TYPES = [
   "home",
   "hotelCity",
+  "hotelListing",
   "hotel",
   "static",
   "marketing",

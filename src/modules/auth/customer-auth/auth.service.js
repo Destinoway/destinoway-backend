@@ -1,8 +1,18 @@
 import User from "../../user/user.model.js";
+import { ensureCustomerAssignment } from "../../user/userActorAssignment.service.js";
+import { assertMobileCountryMatches, normalizeMobileCountryCode } from "../../../utils/mobileNumber.js";
+
+const ensureActorAssignmentForCustomer = async (user) => {
+  if (user?.type === "customer") {
+    await ensureCustomerAssignment(user._id || user.id);
+  }
+  return user;
+};
 
 export const findOrCreateAndMergeUser = async ({
   email,
   mobile,
+  mobileCountryCode = "+91",
   name,
   avatar,
   googleId,
@@ -22,9 +32,26 @@ export const findOrCreateAndMergeUser = async ({
     if (mobile) userByMobile = await User.findOne({ mobile });
 
     if (provider === "google") {
-      if (userByGoogle) return userByGoogle;
+      // The account that owns this email wins. A googleId linked earlier to a
+      // different account (e.g. one whose email was later changed) is moved
+      // here, otherwise Google login keeps opening that old account.
+      if (
+        userByGoogle &&
+        (!userByEmail || userByGoogle._id.equals(userByEmail._id))
+      ) {
+        return ensureActorAssignmentForCustomer(userByGoogle);
+      }
 
       if (userByEmail) {
+        if (userByGoogle) {
+          userByGoogle.googleId = undefined;
+          userByGoogle.providers = (userByGoogle.providers || []).filter(
+            (item) => item !== "google",
+          );
+          await userByGoogle.save();
+        }
+
+        if (!Array.isArray(userByEmail.providers)) userByEmail.providers = [];
 
         userByEmail.googleId = googleId;
         userByEmail.avatar = userByEmail.avatar || avatar;
@@ -36,11 +63,11 @@ export const findOrCreateAndMergeUser = async ({
         }
 
         await userByEmail.save();
-        return userByEmail;
+        return ensureActorAssignmentForCustomer(userByEmail);
       }
 
       // 🔥 NEW USER
-      return await User.create({
+      const user = await User.create({
         email,
         name: name || "",
         avatar: avatar || null,
@@ -50,29 +77,35 @@ export const findOrCreateAndMergeUser = async ({
         isEmailVerified: true,
         isActive: true,
       });
+      return ensureActorAssignmentForCustomer(user);
     }
 
     if (provider === "otp") {
+      mobileCountryCode = normalizeMobileCountryCode(mobileCountryCode);
+      assertMobileCountryMatches(userByMobile, mobileCountryCode);
       if (userByMobile) {
 
         userByMobile.isMobileVerified = true;
+        userByMobile.mobileCountryCode = mobileCountryCode;
 
         if (!userByMobile.providers.includes("otp")) {
           userByMobile.providers.push("otp");
         }
 
         await userByMobile.save();
-        return userByMobile;
+        return ensureActorAssignmentForCustomer(userByMobile);
       }
 
       // 🔥 NEW USER
-      return await User.create({
+      const user = await User.create({
         mobile,
+        mobileCountryCode,
         providers: ["otp"],
         type: "customer",
         isMobileVerified: true,
         isActive: true,
       });
+      return ensureActorAssignmentForCustomer(user);
     }
 
     if (provider === "email") {
@@ -85,16 +118,17 @@ export const findOrCreateAndMergeUser = async ({
         }
 
         await userByEmail.save();
-        return userByEmail;
+        return ensureActorAssignmentForCustomer(userByEmail);
       }
 
-      return await User.create({
+      const user = await User.create({
         email,
         providers: ["email"],
         type: "customer",
         isEmailVerified: true,
         isActive: true,
       });
+      return ensureActorAssignmentForCustomer(user);
     }
 
     throw new Error("Invalid auth provider");

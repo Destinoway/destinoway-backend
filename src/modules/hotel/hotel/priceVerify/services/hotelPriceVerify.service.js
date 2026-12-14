@@ -1,3 +1,4 @@
+import { getVerifiedSupplierTotal, ROOM_GROUP_RATE_BASIS } from "../../utils/hotelRoomGroupPricing.js";
 import { resolveSupplierSearch } from "../../utils/resolveSupplierSearch.js";
 import {
   cacheHotelRoomProviders,
@@ -18,6 +19,7 @@ import {
   priceHotelForSearch,
 } from "../../../../priceMarkup/pricing/hotelPricing.service.js";
 import { getHotelSearchMeta } from "../../hotelSearch/service/hotelSearch.redis.service.js";
+import { hotelRoomImages } from "../../utils/hotelRoomImages.js";
 
 const getNames = (items) =>
   (Array.isArray(items) ? items : [])
@@ -63,7 +65,16 @@ const mapRoomPrice = (room) => ({
   currency: room?.conversionRate?.toCurrency ?? null,
 });
 
-const mapVerifiedRoom = (room, occupancies) => ({
+const getVerifiedRoomImages = (room, recommendationMeta) => {
+  const images = hotelRoomImages(room?.room?.images);
+  if (images.length) return images;
+  const candidates = recommendationMeta?.roomImages ?? [];
+  const group = candidates.find((item) => room?.id != null && String(item.groupId) === String(room.id));
+  const roomMatch = candidates.find((item) => room?.room?.id != null && String(item.roomId) === String(room.room.id));
+  return group?.images ?? roomMatch?.images ?? [];
+};
+
+const mapVerifiedRoom = (room, occupancies, recommendationMeta) => ({
   name:
     room?.room?.standardRoomName ??
     room?.room?.name ??
@@ -72,6 +83,7 @@ const mapVerifiedRoom = (room, occupancies) => ({
   roomCount: room?.roomCount ?? 1,
   beds: room?.room?.beds ?? [],
   facilities: getNames(room?.room?.facilities),
+  images: getVerifiedRoomImages(room, recommendationMeta),
   boardBasis: room?.boardBasis?.description ?? null,
   occupancies: room?.occupancies ?? occupancies,
   refundable: getRefundable(room),
@@ -101,6 +113,7 @@ export const verifyHotelPrice = async ({
   const roomGroups = Array.isArray(pricing?.roomGroup)
     ? pricing.roomGroup
     : [];
+  const verifiedSupplierTotal = getVerifiedSupplierTotal(roomGroups);
   const refundability = roomGroups.map(getRefundable);
 
   const responseData = {
@@ -132,7 +145,7 @@ export const verifyHotelPrice = async ({
         refundability.every((value) => value !== null)
         ? refundability.every(Boolean)
         : null,
-      rooms: roomGroups.map((room) => mapVerifiedRoom(room, search.occupancies)),
+      rooms: roomGroups.map((room) => mapVerifiedRoom(room, search.occupancies, recommendationMeta)),
     },
   };
 
@@ -163,13 +176,13 @@ export const verifyHotelPrice = async ({
   });
   const totalBeforeCoupon = Number(
     pricedRooms.reduce(
-      (sum, item) => sum + item.customerPrice.totalPriceBeforeCoupon * item.roomCount,
+      (sum, item) => sum + item.customerPrice.totalPriceBeforeCoupon,
       0,
     ).toFixed(2),
   );
   const serviceTax = Number(
     pricedRooms.reduce(
-      (sum, item) => sum + item.customerPrice.serviceTaxAmount * item.roomCount,
+      (sum, item) => sum + item.customerPrice.serviceTaxAmount,
       0,
     ).toFixed(2),
   );
@@ -205,34 +218,33 @@ export const verifyHotelPrice = async ({
       : Number(
           (
             (couponDiscount *
-              item.customerPrice.totalPriceBeforeCoupon *
-              item.roomCount) /
+              item.customerPrice.totalPriceBeforeCoupon) /
             (totalBeforeCoupon || 1)
           ).toFixed(2),
         );
     allocatedCouponDiscount += groupDiscount;
-    const perRoomDiscount = Number((groupDiscount / item.roomCount).toFixed(2));
+    const groupCouponDiscount = groupDiscount;
     return {
       ...item,
       customerPrice: {
         ...item.customerPrice,
         totalPrice: Number(
-          (item.customerPrice.totalPriceBeforeCoupon - perRoomDiscount).toFixed(2),
+          (item.customerPrice.totalPriceBeforeCoupon - groupCouponDiscount).toFixed(2),
         ),
         basePrice: Number(
           (
             item.customerPrice.totalPriceBeforeCoupon -
-            perRoomDiscount -
+            groupCouponDiscount -
             (Number(item.customerPrice["platform&servicetax"]) || 0)
           ).toFixed(2),
         ),
         appliedCouponCode: selectedCoupon?.code ?? null,
         appliedCouponTitle: selectedCoupon?.title ?? null,
-        couponDiscount: perRoomDiscount,
+        couponDiscount: groupCouponDiscount,
         couponDiscountPercent:
           item.customerPrice.totalPriceBeforeCoupon > 0
             ? Number(
-                ((perRoomDiscount / item.customerPrice.totalPriceBeforeCoupon) * 100).toFixed(2),
+                ((groupCouponDiscount / item.customerPrice.totalPriceBeforeCoupon) * 100).toFixed(2),
               )
             : 0,
       },
@@ -241,8 +253,7 @@ export const verifyHotelPrice = async ({
   const platformServiceTaxTotal = pricedRoomsWithCoupon.reduce(
     (sum, item) =>
       sum +
-      (Number(item.customerPrice?.["platform&servicetax"]) || 0) *
-        item.roomCount,
+      (Number(item.customerPrice?.["platform&servicetax"]) || 0),
     0,
   );
 
@@ -265,10 +276,8 @@ export const verifyHotelPrice = async ({
           basePrice: Number(
             (totalBeforeCoupon - couponDiscount - platformServiceTaxTotal).toFixed(2),
           ),
-          supplierTotal: pricedRooms.reduce(
-            (sum, item) => sum + (Number(item.supplierRoom?.totalRate) || 0) * item.roomCount,
-            0,
-          ),
+          supplierTotal: verifiedSupplierTotal,
+          rateBasis: ROOM_GROUP_RATE_BASIS,
           totalBeforeCoupon,
           totalPriceBeforeCoupon: totalBeforeCoupon,
           couponDiscount,

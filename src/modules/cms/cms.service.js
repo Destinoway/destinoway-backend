@@ -3,7 +3,7 @@ import ApiError from "../../utils/response/ApiError.js";
 import { generateCMSSlug } from "../../utils/slug/cmsSlug.js";
 import { generateSlug } from "../../utils/slug/slugify.js";
 import { serializeCMSPage } from "./cms.serializer.js";
-import { buildCMSUrl } from "../../utils/cms/buildCMSUrl.js";
+import { buildCMSUrl, getCMSListingCitySlug } from "../../utils/cms/buildCMSUrl.js";
 import MasterData from "../master-data/masterData.model.js";
 import User from "../user/user.model.js";
 import CMSPage from "./cms.model.js";
@@ -21,6 +21,12 @@ const normalizeSlugInput = (slug) => {
   return normalized;
 };
 
+const validateListingCity = (entityType, data) => {
+  if (entityType === "hotelListing" && !getCMSListingCitySlug(data)) {
+    throw new ApiError(400, "data.citySlug is required for hotel listing pages");
+  }
+};
+
 // Writes only the legacy `schema` field; the key is hardcoded, never client-supplied.
 const setSchemaField = (id, value) =>
   CMSPage.findByIdAndUpdate(
@@ -35,6 +41,7 @@ CREATE
 export const createCMSPage = async (input) => {
   const { schema, ...payload } = input;
   const { entityType, entityId } = payload;
+  validateListingCity(entityType, payload.data);
 
   // auto slug
   let slug = payload.slug
@@ -185,6 +192,8 @@ export const updateCMSPage = async (id, input) => {
 
   // merge `data` so omitted blocks (faqs, cityMeta, breadcrumbs...) survive partial updates
   const { data, ...rest } = payload;
+  const mergedData = data ? { ...page.data, ...data } : page.data;
+  validateListingCity(rest.entityType ?? page.entityType, mergedData);
 
   // slug is only changed when explicitly sent
   if (!rest.slug) delete rest.slug;
@@ -192,7 +201,7 @@ export const updateCMSPage = async (id, input) => {
   Object.assign(page, rest);
 
   if (data && typeof data === "object") {
-    page.data = { ...(page.data || {}), ...data };
+    page.data = mergedData;
     page.markModified("data");
   }
 
@@ -257,7 +266,10 @@ export const getCMSPageBySlug = async (slug, preview = false) => {
 PREVIEW SLUG
 */
 export const previewCMSSlug = async (payload) => {
-  const slug = generateCMSSlug(payload);
+  validateListingCity(payload.entityType, payload.data);
+  const slug = payload.slug
+    ? normalizeSlugInput(payload.slug)
+    : generateCMSSlug(payload);
 
   const exists = await CMSPage.exists({ slug });
 

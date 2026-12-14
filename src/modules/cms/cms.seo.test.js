@@ -204,9 +204,23 @@ describe("CMS SEO", () => {
       data: { hotelMeta: { hotelName: "Sea View" }, cityMeta: { destination: "Goa, India" } },
     });
     await S.updateCMSPage(hotel._id, { slug: "sea-view-resort" });
-    assert.deepEqual(await R.resolveCMSRedirect("/hotel-details/goa/sea-view?hid=H1"), {
+    assert.deepEqual(await R.resolveCMSRedirect("/hotel-details/sea-view"), {
       statusCode: 301,
-      location: "/hotel-details/goa/sea-view-resort?hid=H1",
+      location: "/hotel-details/sea-view-resort",
+    });
+
+    const listing = await S.createCMSPage({
+      title: "MI Road", entityType: "hotelListing", data: { citySlug: "Jaipur" },
+    });
+    assert.equal(listing.url, "/hotels/jaipur/mi-road");
+    assert.equal((await S.getCMSPageBySlug("mi-road")).url, listing.url);
+    const updated = await S.updateCMSPage(listing._id, {
+      data: { heroImage: "https://cdn.example.com/hero.webp" },
+    });
+    assert.equal(updated.url, listing.url);
+    assert.equal(updated.data.heroImage, "https://cdn.example.com/hero.webp");
+    await assert.rejects(S.updateCMSPage(listing._id, { data: { citySlug: "" } }), {
+      statusCode: 400,
     });
   }));
 

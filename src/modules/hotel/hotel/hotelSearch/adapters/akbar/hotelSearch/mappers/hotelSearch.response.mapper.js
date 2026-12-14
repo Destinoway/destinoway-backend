@@ -10,6 +10,8 @@ export const mapHotelForFrontend = (hotel) => {
     geoCode: hotel.geoCode,
     userReview: hotel.userReview,
     propertyType: hotel.propertyType,
+    chainName: hotel.chainName ?? null,
+    pricePerNight: hotel.pricePerNight ?? null,
     images: hotel.images,
     isSoldOut: hotel.isSoldOut,
 

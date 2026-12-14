@@ -1,7 +1,10 @@
 import HotelItinerary, {
   generateHotelBookingRefNo,
 } from "./hotelItinerary.model.js";
+import { mapContactInfo, mapStoredContactInfo, mapStoredRooms } from "./hotelItineraryContact.mapper.js";
+import { getVerifiedSupplierTotal, assertCurrentDraftPricing } from "../utils/hotelRoomGroupPricing.js";
 import { createAkbarHotelItineraryAPI } from "./adapters/akbar/api/createHotelItinerary.api.js";
+import { mapAkbarAuxiliaries } from "./adapters/akbar/akbarAuxiliaries.mapper.js";
 import { getHotelPriceVerificationContext } from "../priceVerify/services/hotelPriceVerify.service.js";
 import Coupon from "../../../promotionEngine/coupon.model.js";
 import { findBestCouponFromList } from "../../../promotionEngine/promotion.service.js";
@@ -57,69 +60,6 @@ export const getHotelItineraryPricing = async ({ itineraryId, userId }) => {
     currency: price.currency ?? "INR",
   };
 };
-
-const mapContactInfo = (contactInfo) => ({
-  Title: contactInfo.title.trim(),
-  FName: contactInfo.firstName.trim(),
-  LName: contactInfo.lastName.trim(),
-  Mobile: contactInfo.mobile.trim(),
-  Phone: contactInfo.phone?.trim() ?? "",
-  // Akbar sends booking vouchers and notifications to ContactInfo.Email.
-  // Route those messages to our inbox; the guest email is stored separately
-  // and used by our own booking confirmation email.
-  Email: "info@destinoway.com",
-  Address: contactInfo.address.trim(),
-  State: contactInfo.state.trim(),
-  City: contactInfo.city.trim(),
-  PIN: contactInfo.pin.trim(),
-  GSTCompanyName: contactInfo.gstCompanyName?.trim() ?? "",
-  GSTTIN: contactInfo.gstTin?.trim() ?? "",
-  GSTMobile: contactInfo.gstMobile?.trim() ?? "",
-  GSTEmail: contactInfo.gstEmail?.trim() ?? "",
-  GSTAddress: contactInfo.gstAddress?.trim() ?? "",
-  GSTState: contactInfo.gstState?.trim() ?? "",
-  UpdateProfile: true,
-  IsGuest: false,
-  CountryCode: process.env.AKBAR_COUNTRY_CODE || "IN",
-  MobileCountryCode: process.env.AKBAR_MOBILE_COUNTRY_CODE || "+91",
-  NetAmount: "",
-});
-
-const mapStoredContactInfo = (contactInfo) => ({
-  title: contactInfo.title.trim(),
-  firstName: contactInfo.firstName.trim(),
-  lastName: contactInfo.lastName.trim(),
-  mobile: contactInfo.mobile.trim(),
-  email: contactInfo.email.trim(),
-  address: contactInfo.address.trim(),
-  state: contactInfo.state.trim(),
-  city: contactInfo.city.trim(),
-  pin: contactInfo.pin.trim(),
-});
-
-const mapStoredRooms = (submittedRooms) =>
-  submittedRooms.map((room) => ({
-    occupancyId: Number(room.occupancyId),
-    adults: room.adults.map((guest) => ({
-      title: guest.title.trim(),
-      firstName: guest.firstName.trim(),
-      middleName: guest.middleName?.trim() ?? "",
-      lastName: guest.lastName.trim(),
-      mobileNo: guest.mobileNo?.trim() ?? "",
-      email: guest.email?.trim() ?? "",
-      pan: guest.pan?.trim() ?? "",
-    })),
-    children: room.children.map((guest) => ({
-      title: guest.title.trim(),
-      firstName: guest.firstName.trim(),
-      middleName: guest.middleName?.trim() ?? "",
-      lastName: guest.lastName.trim(),
-      age: Number(guest.age),
-      mobileNo: guest.mobileNo?.trim() ?? "",
-      email: guest.email?.trim() ?? "",
-      pan: guest.pan?.trim() ?? "",
-    })),
-  }));
 
 const getOccupancyGuestDetails = (occupancy, submittedRoom, pricingOccupancy) => {
   if (!submittedRoom) {
@@ -244,27 +184,6 @@ const mapSupplierRooms = (roomGroups, submittedRooms, occupancies) => {
   });
 };
 
-const getNetAmount = (roomGroups) => {
-  if (roomGroups.length === 0) {
-    throw getError("Price verification returned no available rooms", 409);
-  }
-
-  return roomGroups.reduce((total, room) => {
-    const amount = Number(room.totalRate);
-    const roomCount = Number(room.roomCount ?? 1);
-    if (
-      !Number.isFinite(amount) ||
-      amount <= 0 ||
-      !Number.isInteger(roomCount) ||
-      roomCount <= 0
-    ) {
-      throw getError("Verified room price is invalid", 409);
-    }
-
-    return total + amount * roomCount;
-  }, 0);
-};
-
 const getTransactionId = (response) =>
   response?.TransactionID ??
   response?.TransactionId ??
@@ -322,7 +241,7 @@ const summarizeItineraryRequest = (request) => ({
     request.SpecialServiceRequest?.length ?? 0,
   auxiliaries: (request.Auxiliaries ?? []).map((auxiliary) => ({
     code: auxiliary.Code,
-    parameterTypes: (auxiliary.Parameters ?? []).map(
+    parameterTypes: (auxiliary.Parameters ?? auxiliary.parameters ?? []).map(
       (parameter) => parameter.Type
     ),
   })),
@@ -419,7 +338,7 @@ export const createHotelItinerary = async ({
       }),
     };
   });
-  const netAmount = getNetAmount(roomGroups);
+  const netAmount = getVerifiedSupplierTotal(roomGroups);
   const supplierRooms = mapSupplierRooms(
     roomGroups,
     normalizedSubmittedRooms,
@@ -430,16 +349,7 @@ export const createHotelItinerary = async ({
     ServiceEnquiry: "",
     SpecialServiceRequest: specialServiceRequest.trim(),
     ContactInfo: mapContactInfo(contactInfo),
-    Auxiliaries: [
-      {
-        Code: "PROMO",
-        Parameters: [
-          { Type: "Code", Value: "" },
-          { Type: "ID", Value: "" },
-          { Type: "Amount", Value: "" },
-        ],
-      },
-    ],
+    Auxiliaries: mapAkbarAuxiliaries(search),
     Rooms: supplierRooms,
     NetAmount: String(netAmount),
     ClientID: process.env.AKBAR_CLIENT_ID,
@@ -504,6 +414,11 @@ export const createHotelItinerary = async ({
     itineraryStatus: "draft",
   });
   if (!booking) throw getError("Price-check itinerary draft not found", 404);
+  assertCurrentDraftPricing(booking);
+  const savedSupplierTotal = Number(booking.price.supplierTotal);
+  if (!Number.isFinite(savedSupplierTotal) || Math.abs(savedSupplierTotal - netAmount) > 0.005) {
+    throw getError("Hotel price changed; please verify the price again before continuing", 409);
+  }
   if (booking.bookingRefNo) {
     bookingData.bookingRefNo = booking.bookingRefNo;
   }
@@ -628,6 +543,7 @@ export const updateHotelItineraryCoupon = async ({
     itineraryStatus: "draft",
   });
   if (!booking) throw getError("Price-check itinerary draft not found", 404);
+  assertCurrentDraftPricing(booking);
 
   let coupon = null;
   if (couponCode) {
@@ -673,35 +589,34 @@ export const updateHotelItineraryCoupon = async ({
   let allocatedDiscount = 0;
   booking.price.roomGroups = (booking.price?.roomGroups ?? []).map(
     (group, index, groups) => {
-      const roomCount = Math.max(1, Number(group.roomCount) || 1);
       const beforeCoupon = Number(
         group.customerPrice?.totalPriceBeforeCoupon ?? 0,
       );
       const groupDiscount = index === groups.length - 1
         ? Number((discount - allocatedDiscount).toFixed(2))
         : Number(
-            ((discount * beforeCoupon * roomCount) / (totalBeforeCoupon || 1)).toFixed(2),
+            ((discount * beforeCoupon) / (totalBeforeCoupon || 1)).toFixed(2),
           );
       allocatedDiscount += groupDiscount;
-      const perRoomDiscount = Number((groupDiscount / roomCount).toFixed(2));
+      const groupCouponDiscount = groupDiscount;
       return {
         ...group,
         customerPrice: {
           ...group.customerPrice,
-          totalPrice: Number((beforeCoupon - perRoomDiscount).toFixed(2)),
+          totalPrice: Number((beforeCoupon - groupCouponDiscount).toFixed(2)),
           basePrice: Number(
             (
               beforeCoupon -
-              perRoomDiscount -
+              groupCouponDiscount -
               (Number(group.customerPrice?.["platform&servicetax"]) || 0)
             ).toFixed(2),
           ),
           appliedCouponCode: appliedCoupon?.code ?? null,
           appliedCouponTitle: appliedCoupon?.title ?? null,
-          couponDiscount: perRoomDiscount,
+          couponDiscount: groupCouponDiscount,
           couponDiscountPercent:
             beforeCoupon > 0
-              ? Number(((perRoomDiscount / beforeCoupon) * 100).toFixed(2))
+              ? Number(((groupCouponDiscount / beforeCoupon) * 100).toFixed(2))
               : 0,
         },
       };
@@ -713,8 +628,7 @@ export const updateHotelItineraryCoupon = async ({
   const platformServiceTaxTotal = booking.price.roomGroups.reduce(
     (sum, group) =>
       sum +
-      (Number(group.customerPrice?.["platform&servicetax"]) || 0) *
-        Math.max(1, Number(group.roomCount) || 1),
+      (Number(group.customerPrice?.["platform&servicetax"]) || 0),
     0,
   );
   booking.price.basePrice = Number(
