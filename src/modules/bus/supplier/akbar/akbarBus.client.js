@@ -21,6 +21,10 @@ const DEFAULT_TIMEOUT_MS = 30000;
 
 const AUTH_ERROR_STATUSES = [401, 403];
 
+// Also prints the masked request/response in the console (pm2 logs).
+const shouldLogExchangesToConsole = () =>
+  process.env.AKBAR_BUS_LOG_EXCHANGES_TO_CONSOLE === "true";
+
 const toBusError = (error, path) => {
   const status = error.response?.status;
 
@@ -71,6 +75,7 @@ export const akbarBusPost = async (path, buildBody, options = {}) => {
       }),
     );
     const response = process.env.AKBAR_BUS_CAPTURE_EXCHANGES === "true" ||
+      shouldLogExchangesToConsole() ||
       hasPrivateBusCertificationCapture()
       ? await captureExchange(path, body, execute)
       : await execute();
@@ -107,7 +112,7 @@ const captureExchange = async (path, body, execute) => {
   const context = { exchangeId: randomUUID(), method: "POST", endpoint: path };
   const log = (event, details) => logBusEvent(event, { ...context, ...details }, {
     operation: path,
-    mirrorToConsole: false,
+    mirrorToConsole: shouldLogExchangesToConsole(),
   });
 
   await log("request", { request: { body } });

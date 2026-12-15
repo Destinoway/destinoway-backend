@@ -13,6 +13,7 @@ test("bus signature logs exchanges without leaking credentials or changing auth"
   const env = {
     AKBAR_BUS_API_LOG_FILE: path.join(directory, "exchanges.jsonl"),
     AKBAR_BUS_CAPTURE_EXCHANGES: "false",
+    AKBAR_BUS_LOG_EXCHANGES_TO_CONSOLE: "false",
     AKBAR_BUS_SIGNATURE_URL: "https://supplier.example/Utils/Signature?key=url-secret",
     AKBAR_BUS_API_URL: "https://bus-connect.example",
     AKBAR_BUS_API_KEY: "private-api-key",
@@ -139,6 +140,22 @@ test("bus signature logs exchanges without leaking credentials or changing auth"
       assert(!consoleLines.some(line => line.includes(request.exchangeId)));
     } finally {
       process.env.AKBAR_BUS_CAPTURE_EXCHANGES = "false";
+    }
+
+    process.env.AKBAR_BUS_LOG_EXCHANGES_TO_CONSOLE = "true";
+    try {
+      await getBusStationsAPI({ term: "Jaipur" });
+      const [request, response] = consoleLines.slice(-3).map(JSON.parse)
+        .filter(({ event }) => event !== "supplier_timing");
+      assert.equal(request.event, "request");
+      assert.equal(request.request.body.ClientId.redacted, true);
+      assert.equal(response.event, "response");
+      assert.equal(response.operation, "/api/bus/getbusstations");
+      assert.equal(response.exchangeId, request.exchangeId);
+      assert.equal(response.response.code, 0);
+      assert.equal(response.response.ContactDetails.redacted, true);
+    } finally {
+      process.env.AKBAR_BUS_LOG_EXCHANGES_TO_CONSOLE = "false";
     }
 
     AkbarBusToken.findByIdAndUpdate = async () => ({});
