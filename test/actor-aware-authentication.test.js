@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { protectCustomer } from "../src/middleware/customerAuth.middleware.js";
+import actorAuthRoutes from "../src/modules/internalAuth/internalAuthV2.routes.js";
 import User from "../src/modules/user/user.model.js";
 import UserActorAssignment from "../src/modules/user/userActorAssignment.model.js";
-import actorAuthRoutes from "../src/modules/internalAuth/internalAuthV2.routes.js";
-import { protectCustomer } from "../src/middleware/customerAuth.middleware.js";
 import {
   generateAccessToken,
   generateEmailVerificationToken,
@@ -31,7 +31,9 @@ const JWT_ENV = {
 };
 
 const setEnv = (t, values) => {
-  const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
+  const previous = Object.fromEntries(
+    Object.keys(values).map((key) => [key, process.env[key]]),
+  );
   Object.assign(process.env, values);
   t.after(() => {
     for (const [key, value] of Object.entries(previous)) {
@@ -49,23 +51,32 @@ const user = (id, overrides = {}) => ({
 });
 
 const seedAuthorizationState = (t, { users = [], assignments = [] } = {}) => {
-  const userRecords = new Map(users.map((record) => [String(record._id), record]));
-  const assignmentRecords = new Map(assignments.map((record) => [
-    `${String(record.userId)}:${record.actorType}`,
-    { ...record },
-  ]));
+  const userRecords = new Map(
+    users.map((record) => [String(record._id), record]),
+  );
+  const assignmentRecords = new Map(
+    assignments.map((record) => [
+      `${String(record.userId)}:${record.actorType}`,
+      { ...record },
+    ]),
+  );
 
   t.mock.method(User, "findById", (id) => ({
     select: async () => userRecords.get(String(id)) ?? null,
   }));
   t.mock.method(UserActorAssignment, "findOne", (filter) => ({
-    lean: async () => assignmentRecords.get(`${String(filter.userId)}:${filter.actorType}`) ?? null,
+    lean: async () =>
+      assignmentRecords.get(`${String(filter.userId)}:${filter.actorType}`) ??
+      null,
   }));
   t.mock.method(UserActorAssignment, "find", (filter) => ({
-    sort() { return this; },
-    lean: async () => [...assignmentRecords.values()].filter((record) =>
-      String(record.userId) === String(filter.userId),
-    ),
+    sort() {
+      return this;
+    },
+    lean: async () =>
+      [...assignmentRecords.values()].filter(
+        (record) => String(record.userId) === String(filter.userId),
+      ),
   }));
   return { users: userRecords, assignments: assignmentRecords };
 };
@@ -73,12 +84,20 @@ const seedAuthorizationState = (t, { users = [], assignments = [] } = {}) => {
 const responseStub = () => ({
   statusCode: null,
   body: null,
-  status(code) { this.statusCode = code; return this; },
-  json(body) { this.body = body; return body; },
+  status(code) {
+    this.statusCode = code;
+    return this;
+  },
+  json(body) {
+    this.body = body;
+    return body;
+  },
 });
 
 const callActorValidation = async (body, { cabToken, internalToken } = {}) => {
-  const route = actorAuthRoutes.stack.find((layer) => layer.route?.path === "/validate-token");
+  const route = actorAuthRoutes.stack.find(
+    (layer) => layer.route?.path === "/validate-token",
+  );
   assert(route, "v2 actor validation route should be registered");
   const req = {
     body,
@@ -124,38 +143,54 @@ test("Customer protected API requires valid access token, active user, and activ
     users: [user(USER_ID)],
     assignments: [customerAssignment(USER_ID)],
   });
-  const req = { headers: { authorization: `Bearer ${generateAccessToken({ _id: USER_ID })}` } };
+  const req = {
+    headers: {
+      authorization: `Bearer ${generateAccessToken({ _id: USER_ID })}`,
+    },
+  };
   const res = responseStub();
   let passed = false;
 
-  await protectCustomer(req, res, () => { passed = true; });
+  await protectCustomer(req, res, () => {
+    passed = true;
+  });
   assert.equal(passed, true);
   assert.equal(req.user._id, USER_ID);
 
   state.assignments.delete(`${USER_ID}:customer`);
   const missing = responseStub();
-  await protectCustomer(req, missing, () => assert.fail("missing assignment must be denied"));
+  await protectCustomer(req, missing, () =>
+    assert.fail("missing assignment must be denied"),
+  );
   assert.equal(missing.statusCode, 403);
   assert.equal(missing.body.code, "ACTOR_ASSIGNMENT_NOT_FOUND");
 
-  state.assignments.set(`${USER_ID}:customer`, customerAssignment(USER_ID, "revoked"));
+  state.assignments.set(
+    `${USER_ID}:customer`,
+    customerAssignment(USER_ID, "revoked"),
+  );
   const revoked = responseStub();
-  await protectCustomer(req, revoked, () => assert.fail("revoked assignment must be denied"));
+  await protectCustomer(req, revoked, () =>
+    assert.fail("revoked assignment must be denied"),
+  );
   assert.equal(revoked.body.code, "ACTOR_ASSIGNMENT_REVOKED");
 });
 
 test("Captain-only users cannot access Customer APIs; dual actors can and inactive/missing users cannot", async (t) => {
   setEnv(t, JWT_ENV);
   const state = seedAuthorizationState(t, {
-    users: [
-      user(USER_ID),
-      user(OTHER_USER_ID, { isActive: false }),
-    ],
+    users: [user(USER_ID), user(OTHER_USER_ID, { isActive: false })],
     assignments: [captainAssignment(USER_ID)],
   });
-  const captainOnlyRequest = { headers: { authorization: `Bearer ${generateAccessToken({ _id: USER_ID })}` } };
+  const captainOnlyRequest = {
+    headers: {
+      authorization: `Bearer ${generateAccessToken({ _id: USER_ID })}`,
+    },
+  };
   const captainOnlyResponse = responseStub();
-  await protectCustomer(captainOnlyRequest, captainOnlyResponse, () => assert.fail("Captain-only user must be denied"));
+  await protectCustomer(captainOnlyRequest, captainOnlyResponse, () =>
+    assert.fail("Captain-only user must be denied"),
+  );
   assert.equal(captainOnlyResponse.body.code, "ACTOR_ASSIGNMENT_NOT_FOUND");
 
   const dualAssignment = customerAssignment(USER_ID);
@@ -166,7 +201,11 @@ test("Captain-only users cannot access Customer APIs; dual actors can and inacti
 
   const inactiveResponse = responseStub();
   await protectCustomer(
-    { headers: { authorization: `Bearer ${generateAccessToken({ _id: OTHER_USER_ID })}` } },
+    {
+      headers: {
+        authorization: `Bearer ${generateAccessToken({ _id: OTHER_USER_ID })}`,
+      },
+    },
     inactiveResponse,
     () => assert.fail("inactive user must be denied"),
   );
@@ -175,7 +214,11 @@ test("Captain-only users cannot access Customer APIs; dual actors can and inacti
 
   const missingResponse = responseStub();
   await protectCustomer(
-    { headers: { authorization: `Bearer ${generateAccessToken({ _id: "65a000000000000000000003" })}` } },
+    {
+      headers: {
+        authorization: `Bearer ${generateAccessToken({ _id: "65a000000000000000000003" })}`,
+      },
+    },
     missingResponse,
     () => assert.fail("missing user must be denied"),
   );
@@ -219,7 +262,9 @@ test("v2 Customer validation requires internal service auth and preserves Custom
     assignments: [customerAssignment(USER_ID)],
   });
 
-  const result = await callActorValidation(bodyFor(USER_ID, "customer"), { internalToken: INTERNAL_TOKEN });
+  const result = await callActorValidation(bodyFor(USER_ID, "customer"), {
+    internalToken: INTERNAL_TOKEN,
+  });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body.permittedActors, ["customer"]);
   assert.equal(result.body.identity.requestedActor, "customer");
@@ -237,15 +282,22 @@ test("v2 validation rejects missing/revoked actors and inactive or missing globa
   assert.equal(revoked.body.error.code, "ACTOR_ASSIGNMENT_REVOKED");
 
   state.assignments.delete(`${USER_ID}:captain`);
-  const missingAssignment = await callActorValidation(bodyFor(), { cabToken: CAB_TOKEN });
+  const missingAssignment = await callActorValidation(bodyFor(), {
+    cabToken: CAB_TOKEN,
+  });
   assert.equal(missingAssignment.status, 403);
   assert.equal(missingAssignment.body.error.code, "ACTOR_ASSIGNMENT_NOT_FOUND");
 
-  const inactive = await callActorValidation(bodyFor(OTHER_USER_ID), { cabToken: CAB_TOKEN });
+  const inactive = await callActorValidation(bodyFor(OTHER_USER_ID), {
+    cabToken: CAB_TOKEN,
+  });
   assert.equal(inactive.status, 403);
   assert.equal(inactive.body.error.code, "GLOBAL_ACCOUNT_INACTIVE");
 
-  const noUser = await callActorValidation(bodyFor("65a000000000000000000003"), { cabToken: CAB_TOKEN });
+  const noUser = await callActorValidation(
+    bodyFor("65a000000000000000000003"),
+    { cabToken: CAB_TOKEN },
+  );
   assert.equal(noUser.status, 404);
   assert.equal(noUser.body.error.code, "GLOBAL_USER_NOT_FOUND");
 });
@@ -258,19 +310,36 @@ test("Captain-only, Customer-only, and dual actor authorization are independentl
   });
   const state = seedAuthorizationState(t, {
     users: [user(USER_ID), user(OTHER_USER_ID)],
-    assignments: [customerAssignment(USER_ID), captainAssignment(OTHER_USER_ID)],
+    assignments: [
+      customerAssignment(USER_ID),
+      captainAssignment(OTHER_USER_ID),
+    ],
   });
 
-  const customerOnlyCaptainRequest = await callActorValidation(bodyFor(USER_ID, "captain"), { cabToken: CAB_TOKEN });
+  const customerOnlyCaptainRequest = await callActorValidation(
+    bodyFor(USER_ID, "captain"),
+    { cabToken: CAB_TOKEN },
+  );
   assert.equal(customerOnlyCaptainRequest.status, 403);
-  assert.equal(customerOnlyCaptainRequest.body.error.code, "ACTOR_ASSIGNMENT_NOT_FOUND");
+  assert.equal(
+    customerOnlyCaptainRequest.body.error.code,
+    "ACTOR_ASSIGNMENT_NOT_FOUND",
+  );
 
-  const captainOnlyCustomerRequest = await callActorValidation(bodyFor(OTHER_USER_ID, "customer"), { internalToken: INTERNAL_TOKEN });
+  const captainOnlyCustomerRequest = await callActorValidation(
+    bodyFor(OTHER_USER_ID, "customer"),
+    { internalToken: INTERNAL_TOKEN },
+  );
   assert.equal(captainOnlyCustomerRequest.status, 403);
-  assert.equal(captainOnlyCustomerRequest.body.error.code, "ACTOR_ASSIGNMENT_NOT_FOUND");
+  assert.equal(
+    captainOnlyCustomerRequest.body.error.code,
+    "ACTOR_ASSIGNMENT_NOT_FOUND",
+  );
 
   state.assignments.set(`${USER_ID}:captain`, captainAssignment(USER_ID));
-  const dual = await callActorValidation(bodyFor(USER_ID, "captain"), { cabToken: CAB_TOKEN });
+  const dual = await callActorValidation(bodyFor(USER_ID, "captain"), {
+    cabToken: CAB_TOKEN,
+  });
   assert.deepEqual(dual.body.permittedActors, ["customer", "captain"]);
 });
 
@@ -285,16 +354,30 @@ test("Captain revocation immediately blocks the same unexpired JWT without affec
     assignments: [customerAssignment(USER_ID), captainAssignment(USER_ID)],
   });
   const sameToken = generateAccessToken({ _id: USER_ID });
-  const captainBody = { accessToken: sameToken, requestedActor: "captain", requestId: "same-jwt-after-revoke" };
-  assert.equal((await callActorValidation(captainBody, { cabToken: CAB_TOKEN })).status, 200);
+  const captainBody = {
+    accessToken: sameToken,
+    requestedActor: "captain",
+    requestId: "same-jwt-after-revoke",
+  };
+  assert.equal(
+    (await callActorValidation(captainBody, { cabToken: CAB_TOKEN })).status,
+    200,
+  );
 
-  state.assignments.set(`${USER_ID}:captain`, captainAssignment(USER_ID, "revoked"));
-  const deniedCaptain = await callActorValidation(captainBody, { cabToken: CAB_TOKEN });
+  state.assignments.set(
+    `${USER_ID}:captain`,
+    captainAssignment(USER_ID, "revoked"),
+  );
+  const deniedCaptain = await callActorValidation(captainBody, {
+    cabToken: CAB_TOKEN,
+  });
   assert.equal(deniedCaptain.status, 403);
   assert.equal(deniedCaptain.body.error.code, "ACTOR_ASSIGNMENT_REVOKED");
 
   const customerBody = { ...captainBody, requestedActor: "customer" };
-  const allowedCustomer = await callActorValidation(customerBody, { internalToken: INTERNAL_TOKEN });
+  const allowedCustomer = await callActorValidation(customerBody, {
+    internalToken: INTERNAL_TOKEN,
+  });
   assert.equal(allowedCustomer.status, 200);
   assert.deepEqual(allowedCustomer.body.permittedActors, ["customer"]);
   assert.equal(state.users.get(USER_ID).isActive, true);
@@ -308,28 +391,39 @@ test("v2 actor validation rejects refresh/email tokens, malformed body, spoofed 
     assignments: [captainAssignment(USER_ID)],
   });
 
-  const refreshRejected = await callActorValidation({
-    ...bodyFor(),
-    accessToken: generateRefreshToken({ _id: USER_ID }),
-  }, { cabToken: CAB_TOKEN });
+  const refreshRejected = await callActorValidation(
+    {
+      ...bodyFor(),
+      accessToken: generateRefreshToken({ _id: USER_ID }),
+    },
+    { cabToken: CAB_TOKEN },
+  );
   assert.equal(refreshRejected.status, 401);
   assert.equal(refreshRejected.body.error.code, "INVALID_TOKEN_PURPOSE");
 
-  const emailRejected = await callActorValidation({
-    ...bodyFor(),
-    accessToken: generateEmailVerificationToken({ _id: USER_ID }),
-  }, { cabToken: CAB_TOKEN });
+  const emailRejected = await callActorValidation(
+    {
+      ...bodyFor(),
+      accessToken: generateEmailVerificationToken({ _id: USER_ID }),
+    },
+    { cabToken: CAB_TOKEN },
+  );
   assert.equal(emailRejected.status, 401);
   assert.equal(emailRejected.body.error.code, "INVALID_TOKEN_PURPOSE");
 
-  const noUserId = await callActorValidation({
-    ...bodyFor(),
-    globalUserId: OTHER_USER_ID,
-  }, { cabToken: CAB_TOKEN });
+  const noUserId = await callActorValidation(
+    {
+      ...bodyFor(),
+      globalUserId: OTHER_USER_ID,
+    },
+    { cabToken: CAB_TOKEN },
+  );
   assert.equal(noUserId.status, 400);
   assert.equal(noUserId.body.error.code, "VALIDATION_ERROR");
 
-  const unsupported = await callActorValidation(bodyFor(USER_ID, "admin"), { cabToken: CAB_TOKEN });
+  const unsupported = await callActorValidation(bodyFor(USER_ID, "admin"), {
+    cabToken: CAB_TOKEN,
+  });
   assert.equal(unsupported.status, 400);
   assert.equal(unsupported.body.error.code, "UNSUPPORTED_ACTOR");
 });
@@ -349,22 +443,35 @@ test("only the correct service credential authorizes each actor and body claims 
   assert.equal(userOnly.status, 401);
   assert.equal(userOnly.body.error.code, "INTERNAL_SERVICE_UNAUTHORIZED");
 
-  const generalCredentialForCaptain = await callActorValidation(bodyFor(), { internalToken: INTERNAL_TOKEN });
+  const generalCredentialForCaptain = await callActorValidation(bodyFor(), {
+    internalToken: INTERNAL_TOKEN,
+  });
   assert.equal(generalCredentialForCaptain.status, 401);
 
-  const cabCredentialForCustomer = await callActorValidation(bodyFor(USER_ID, "customer"), { cabToken: CAB_TOKEN });
+  const cabCredentialForCustomer = await callActorValidation(
+    bodyFor(USER_ID, "customer"),
+    { cabToken: CAB_TOKEN },
+  );
   assert.equal(cabCredentialForCustomer.status, 401);
 
-  const bodyOverride = await callActorValidation({
-    ...bodyFor(),
-    serviceIdentity: "cab-backend",
-    globalUserId: OTHER_USER_ID,
-  }, { internalToken: INTERNAL_TOKEN });
+  const bodyOverride = await callActorValidation(
+    {
+      ...bodyFor(),
+      serviceIdentity: "cab-backend",
+      globalUserId: OTHER_USER_ID,
+    },
+    { internalToken: INTERNAL_TOKEN },
+  );
   assert.equal(bodyOverride.status, 400);
   assert.equal(bodyOverride.body.error.code, "VALIDATION_ERROR");
 
   delete process.env.CAB_INTERNAL_SERVICE_TOKEN;
-  const missingCabConfig = await callActorValidation(bodyFor(), { cabToken: CAB_TOKEN });
+  const missingCabConfig = await callActorValidation(bodyFor(), {
+    cabToken: CAB_TOKEN,
+  });
   assert.equal(missingCabConfig.status, 503);
-  assert.equal(missingCabConfig.body.error.code, "INTERNAL_SERVICE_CONFIGURATION_ERROR");
+  assert.equal(
+    missingCabConfig.body.error.code,
+    "INTERNAL_SERVICE_CONFIGURATION_ERROR",
+  );
 });
