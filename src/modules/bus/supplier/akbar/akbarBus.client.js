@@ -25,8 +25,18 @@ const AUTH_ERROR_STATUSES = [401, 403];
 const shouldLogExchangesToConsole = () =>
   process.env.AKBAR_BUS_LOG_EXCHANGES_TO_CONSOLE === "true";
 
+// TEMP-SUPPLIER-MEETING: prints complete, UNMASKED supplier payloads (passenger
+// details included) to the console. Remove after the meeting; never ship to main.
+const logFullExchange = (type, path, payload) => {
+  console.log(
+    `\n===== AKBAR BUS ${type} ${path} ${new Date().toISOString()} =====\n` +
+      JSON.stringify(payload, null, 2),
+  );
+};
+
 const toBusError = (error, path) => {
   const status = error.response?.status;
+  logFullExchange("ERROR", path, { status: status ?? null, code: error.code ?? null, body: error.response?.data ?? null }); // TEMP-SUPPLIER-MEETING
 
   const busError = new Error(
     error.code === "ECONNABORTED"
@@ -64,6 +74,7 @@ export const akbarBusPost = async (path, buildBody, options = {}) => {
 
   const send = async (session) => {
     const body = buildBody(session);
+    logFullExchange("REQUEST", path, body); // TEMP-SUPPLIER-MEETING
     const execute = () => timeSupplierCall(
       { supplier: "AKBAR", operation: path, method: "POST" },
       () => axios.post(url, body, {
@@ -80,6 +91,7 @@ export const akbarBusPost = async (path, buildBody, options = {}) => {
       ? await captureExchange(path, body, execute)
       : await execute();
 
+    logFullExchange("RESPONSE", path, { status: response.status, body: response.data }); // TEMP-SUPPLIER-MEETING
     return response.data;
   };
 
