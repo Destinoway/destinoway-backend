@@ -8,7 +8,7 @@ mock.module(new URL("../src/modules/hotel/hotel/hotelSearch/service/hotelSearch.
 });
 const { searchHotelsController } = await import("../src/modules/hotel/hotel/hotelSearch/controller/hotelSearch.controller.js");
 
-test("the started search is in data, and still in message for older clients", async () => {
+test("the started search is in data and message is text", async () => {
   const res = {
     setHeader() {},
     status(code) { this.statusCode = code; return this; },
@@ -17,5 +17,5 @@ test("the started search is in data, and still in message for older clients", as
   await searchHotelsController({ body: {}, headers: {}, get: () => undefined }, res);
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.body.data, { ...result, userMessage: null });
-  assert.deepEqual(res.body.message, res.body.data);
+  assert.equal(res.body.message, "Hotel search started successfully");
 });

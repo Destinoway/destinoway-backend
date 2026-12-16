@@ -64,10 +64,11 @@ export const searchHotelsController =
         searchSessionId
       );
 
-      const search = { ...result, userMessage: getHotelSearchUserMessage(result) };
-      // Clients still read the search from `message`, where it was sent by
-      // mistake. Once they all read `data`, send a text message here instead.
-      return sendSuccess(res, search, search);
+      return sendSuccess(
+        res,
+        "Hotel search started successfully",
+        { ...result, userMessage: getHotelSearchUserMessage(result) }
+      );
     } catch (error) {
 
       return sendError(

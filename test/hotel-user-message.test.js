@@ -93,12 +93,11 @@ test("hotel APIs return a customer message with the technical error", async (t) 
     assert.equal(body.userMessage ?? null, null);
   }
 
-  // Existing contract: this endpoint returns its payload in `message`.
   searchResult = { searchId: "s1", status: "failed", availableHotels: 0, error: "AKBAR down" };
   const { status, body } = await call("search");
   assert.equal(status, 200);
-  assert.equal(body.message.searchId, "s1");
-  assert.match(body.message.userMessage, /load hotels/);
+  assert.equal(body.data.searchId, "s1");
+  assert.match(body.data.userMessage, /load hotels/);
 });
 
 test("status messages cover search, booking and cancellation failures", () => {
