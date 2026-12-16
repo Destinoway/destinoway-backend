@@ -14,6 +14,7 @@ import {
   runWithBusCertificationPaymentOrder,
 } from "../utils/busLogger.js";
 import { getBusBookingUserMessage } from "../utils/busUserMessage.js";
+import { notifyBusBookingConfirmed } from "./busBookingNotification.js";
 import { queueBusTicketEmail, sendBusTicketEmail } from "../ticketEmail/busTicketEmail.service.js";
 
 const fail = (message, statusCode = 409) => {
@@ -201,10 +202,12 @@ const reconcileTicket = async (booking) => {
     booking.lastError = `Ticket lookup pending: ${error.message}`;
   }
   const confirmed = booking.supplierStatus === "confirmed";
-  if (confirmed) await queueBusTicketEmail(booking._id);
+  // Only the first confirmation queues the email, so it also sends the only notification.
+  const firstConfirmation = confirmed && (await queueBusTicketEmail(booking._id)).modifiedCount === 1;
   await booking.save();
-  // Not awaited: the customer should not wait for the PDFs and the email.
+  // Not awaited: the customer should not wait for the PDFs, the email and the push.
   if (confirmed) void sendBusTicketEmail(booking._id);
+  if (firstConfirmation) void notifyBusBookingConfirmed(booking);
   return state(booking);
 };
 

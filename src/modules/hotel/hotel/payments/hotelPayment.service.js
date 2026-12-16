@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import HotelItinerary from "../itinerary/hotelItinerary.model.js";
 import PaymentGateway from "../../../gateways/models/paymentGateway.model.js";
 import HotelPaymentTransaction from "./models/hotelPaymentTransaction.model.js";
-import { sendBookingConfirmationEmail } from "../../../mail/services/bookingConfirmation.mail.js";
+import { sendHotelVoucherEmail } from "../voucher/hotelVoucherEmail.service.js";
 import { publishNotification } from "../../../notification/notification.service.js";
 import { createHotelPaymentGateway } from "./paymentGateway.factory.js";
 import { getAkbarStartPayResponseData, startAkbarHotelPay } from "./adapters/akbar/startPay.api.js";
@@ -30,42 +30,6 @@ const getError = (message, statusCode = 400) => {
 };
 
 const logGatewayEvent = () => {};
-
-const emailHotelBookingConfirmation = async ({ booking, correlationId }) => {
-  const contact = booking.contactInfo ?? {};
-  if (!contact.email) {
-    return;
-  }
-
-  try {
-    const latestBooking = await HotelItinerary.findById(booking._id)
-      .select("contactInfo hotel stay rooms price bookingRefNo supplierBookingDetails")
-      .lean();
-    const emailBooking = latestBooking ?? booking;
-    const guestNames = (emailBooking.rooms ?? [])
-      .flatMap((room) => [...(room.adults ?? []), ...(room.children ?? [])])
-      .map((guest) => [guest.firstName, guest.lastName].filter(Boolean).join(" "))
-      .filter(Boolean);
-    await sendBookingConfirmationEmail({
-      email: contact.email,
-      customerName: [contact.firstName, contact.lastName].filter(Boolean).join(" "),
-      bookingRefNo: emailBooking.bookingRefNo,
-      pnr: emailBooking.supplierBookingDetails?.crsPnr,
-      hotelName: emailBooking.hotel?.name ?? "Hotel",
-      hotelAddress: emailBooking.hotel?.address ?? "",
-      city: emailBooking.hotel?.locationName ?? "",
-      checkIn: emailBooking.stay?.checkIn ?? "",
-      checkOut: emailBooking.stay?.checkOut ?? "",
-      rooms: emailBooking.rooms?.length ?? 0,
-      guests: guestNames.join(", "),
-      amount: emailBooking.price?.total ?? 0,
-      currency: emailBooking.price?.currency ?? "INR",
-      voucherNumber: emailBooking.supplierBookingDetails?.voucherNumber,
-    });
-  } catch (error) {
-    // Email delivery must not change a confirmed supplier booking to failed.
-  }
-};
 
 const tracePaymentStep = (correlationId, step, fields, operation) =>
   traceHotelPaymentStep({ correlationId, step, fields, operation });
@@ -843,6 +807,8 @@ const startSupplierBooking = async ({
 
     claimedBooking.supplierBookingStatus = "confirmed";
     claimedBooking.paymentStatus = "paid";
+    claimedBooking.confirmationEmailStatus = "pending";
+    claimedBooking.confirmationEmailAttempts = 0;
     transaction.supplierBookingStatus = "confirmed";
     const startPayDetails = {
       ...(supplierData.CRSPNR == null
@@ -882,10 +848,8 @@ const startSupplierBooking = async ({
       booking: claimedBooking,
       correlationId,
     });
-    await emailHotelBookingConfirmation({
-      booking: claimedBooking,
-      correlationId,
-    });
+    // Not awaited: the customer should not wait for the PDFs and the email.
+    void sendHotelVoucherEmail(claimedBooking._id);
     return getPaymentState(claimedBooking, transaction);
   } catch (error) {
     const supplierFailureIsDefinitive =

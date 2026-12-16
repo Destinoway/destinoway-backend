@@ -1,7 +1,10 @@
 import { asyncHandler } from "../../../middleware/asyncHandler.js";
 import { sendSuccess } from "../../../utils/response/ApiResponse.js";
+import { readBookingLogo } from "../../../utils/bookingPdf.js";
 import BusBooking from "../payments/busBooking.model.js";
 import { busCouponPricing } from "../payments/busCoupons.js";
+import { getBusTicketData } from "../ticketEmail/busTicketData.js";
+import { createBusInvoicePdf, createBusTicketPdf } from "../ticketEmail/busTicketPdf.js";
 import { ensureBusBookingRefNo, busBookingIdFilter } from "./busBookingRefNo.js";
 
 const summary = async (booking) => {
@@ -99,6 +102,37 @@ export const listCustomerBusBookings = asyncHandler((req, res) =>
 // GET /api/v1/bus/bookings/:bookingId
 export const getCustomerBusBooking = asyncHandler((req, res) =>
   getBooking(req, res, { userId: req.user._id }));
+
+const sendBookingPdf = async (req, res, name, createPdf) => {
+  const booking = await BusBooking.findOne({
+    ...busBookingIdFilter(req.params.bookingId),
+    userId: req.user._id,
+  }).lean();
+  if (!booking) fail(404, "Bus booking not found");
+  if (booking.supplierStatus !== "confirmed") fail(409, "Bus ticket is not confirmed yet");
+  // A cancelled ticket must not be used to travel. Its invoice stays available.
+  if (name === "Ticket" && booking.cancellationStatus === "submitted") {
+    fail(409, "This bus ticket has been cancelled");
+  }
+
+  const bookingRefNo = await ensureBusBookingRefNo(booking);
+  const pdf = await createPdf(getBusTicketData({ ...booking, bookingRefNo }), await readBookingLogo());
+  return res
+    .set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${name}-${bookingRefNo}.pdf"`,
+      "Cache-Control": "private, no-store",
+    })
+    .send(pdf);
+};
+
+// GET /api/v1/bus/bookings/:bookingId/ticket
+export const downloadBusTicket = asyncHandler((req, res) =>
+  sendBookingPdf(req, res, "Ticket", createBusTicketPdf));
+
+// GET /api/v1/bus/bookings/:bookingId/invoice
+export const downloadBusInvoice = asyncHandler((req, res) =>
+  sendBookingPdf(req, res, "Invoice", createBusInvoicePdf));
 
 // Admin: all bookings
 export const listAdminBusBookings = asyncHandler((req, res) => listBookings(req, res, {}));
