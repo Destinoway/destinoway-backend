@@ -17,7 +17,7 @@ const createMedicineRequestWithCode = async (requestData) => {
     try {
       return await MedicineRequest.create({
         ...requestData,
-        requestCode: String(randomInt(100_000_000_000, 1_000_000_000_000)),
+        requestCode: `MED-${randomInt(1_000_000_000, 10_000_000_000)}`,
       });
     } catch (error) {
       const requestCodeCollision =
