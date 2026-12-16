@@ -1,3 +1,4 @@
+import { getSupplierContactEmail } from "../../../config/supplierContact.js";
 import { ensureBusBookingRefNo } from "../bookings/busBookingRefNo.js";
 import { getAkbarBusSearch } from "../search/adapters/akbar/api/search.api.js";
 import { getCachedBusSearch } from "../search/searchCache.js";
@@ -84,7 +85,8 @@ export const createBusTravelItineraryService = async ({ tui, busServiceId, seatN
       Age: String(passenger.age),
     })),
     ContactDetails: {
-      EmailID: contact.email,
+      // AKBAR emails its ticket here. The customer gets our own ticket email.
+      EmailID: getSupplierContactEmail(),
       PhoneNo: contact.phone,
       CountryCode: "+91",
       GSTHolderName: "",
