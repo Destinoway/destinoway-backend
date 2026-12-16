@@ -1,4 +1,5 @@
 import { verifyHotelPrice } from "../services/hotelPriceVerify.service.js";
+import { getHotelErrorUserMessage } from "../../utils/hotelUserMessage.js";
 
 export const hotelPriceVerifyController = async (req, res) => {
   try {
@@ -20,6 +21,7 @@ export const hotelPriceVerifyController = async (req, res) => {
     return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || "Failed to verify hotel price",
+      userMessage: getHotelErrorUserMessage(error, "price"),
       data: null,
       meta: null,
     });

@@ -1,4 +1,5 @@
 
+import { getHotelSearchUserMessage } from "../../utils/hotelUserMessage.js";
 import {
   getHotelSearchMeta,
   getHotelSearchResults as getAllHotelSearchResults,
@@ -487,5 +488,11 @@ export const getHotelSearchResults = async ({
   };
 
   // 8. Return frontend-safe response
-  return mapHotelSearchResponse(response);
+  return {
+    ...mapHotelSearchResponse(response),
+    userMessage: getHotelSearchUserMessage({
+      status: meta.status,
+      availableHotels: rawHotels.length,
+    }),
+  };
 };

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { getHotelErrorUserMessage } from "../utils/hotelUserMessage.js";
 import { searchDestinationService } from "./destination.service.js";
 
 export const searchDestination = async (req, res) => {
@@ -25,6 +26,7 @@ export const searchDestination = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to search destination",
+      userMessage: getHotelErrorUserMessage(error, "destination"),
     });
   }
 };

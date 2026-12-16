@@ -1,3 +1,4 @@
+import { getHotelBookingUserMessage } from "../utils/hotelUserMessage.js";
 import { randomUUID } from "node:crypto";
 import HotelItinerary from "../itinerary/hotelItinerary.model.js";
 import PaymentGateway from "../../../gateways/models/paymentGateway.model.js";
@@ -117,6 +118,7 @@ const getPaymentState = (booking, transaction = null) => ({
   supplierBookingDetails: booking.supplierBookingDetails ?? null,
   cancellationStatus: booking.cancellationStatus ?? "not_requested",
   cancellationId: booking.cancellationId ?? null,
+  userMessage: getHotelBookingUserMessage(booking),
 });
 
 const getConfiguredGateway = async ({ gatewayName, currency }) => {
@@ -694,6 +696,7 @@ export const cancelHotelBooking = async ({
         (cancelled
           ? "Hotel booking cancellation confirmed"
           : "AKBAR cancellation result requires checking"),
+      userMessage: getHotelBookingUserMessage({ cancellationStatus: finalStatus }),
     };
   } catch (error) {
     const requestMayHaveReachedSupplier =

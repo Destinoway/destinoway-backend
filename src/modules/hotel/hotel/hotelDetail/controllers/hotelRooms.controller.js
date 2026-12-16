@@ -1,4 +1,5 @@
 import { getHotelRooms } from "../services/hotelRooms.service.js";
+import { getHotelErrorUserMessage } from "../../utils/hotelUserMessage.js";
 
 export const hotelRoomsController = async (req, res) => {
   try {
@@ -19,6 +20,7 @@ export const hotelRoomsController = async (req, res) => {
     return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || "Failed to fetch hotel rooms",
+      userMessage: getHotelErrorUserMessage(error, "rooms"),
       data: null,
       meta: null,
     });

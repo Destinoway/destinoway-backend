@@ -10,6 +10,7 @@ import {
 } from "./requery.service.js";
 import { cancelHotelBooking } from "../payments/hotelPayment.service.js";
 import { logHotelEvent } from "../utils/hotelObservability.js";
+import { getHotelErrorUserMessage } from "../utils/hotelUserMessage.js";
 
 
 export const getHotelRequeryByUserController = async (req, res) => {
@@ -43,7 +44,13 @@ export const getHotelRequeryByUserController = async (req, res) => {
       200
     );
   } catch (error) {
-    return sendError(res, error.message, error.statusCode ?? 500);
+    return sendError(
+      res,
+      error.message,
+      error.statusCode ?? 500,
+      null,
+      getHotelErrorUserMessage(error)
+    );
   }
 };
 
@@ -66,6 +73,12 @@ export const cancelHotelBookingController = async (req, res) => {
       200
     );
   } catch (error) {
-    return sendError(res, error.message, error.statusCode ?? 500);
+    return sendError(
+      res,
+      error.message,
+      error.statusCode ?? 500,
+      null,
+      getHotelErrorUserMessage(error, "cancel")
+    );
   }
 };

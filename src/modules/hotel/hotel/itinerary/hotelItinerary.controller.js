@@ -3,6 +3,7 @@ import {
   getHotelItineraryPricing,
   updateHotelItineraryCoupon,
 } from "./hotelItinerary.service.js";
+import { withHotelUserMessage } from "../utils/hotelUserMessage.js";
 
 export const getHotelItineraryPricingController = async (req, res, next) => {
   try {
@@ -17,7 +18,7 @@ export const getHotelItineraryPricingController = async (req, res, next) => {
       meta: null,
     });
   } catch (error) {
-    return next(error);
+    return next(withHotelUserMessage(error));
   }
 };
 
@@ -41,7 +42,7 @@ export const createHotelItineraryController = async (req, res, next) => {
       meta: null,
     });
   } catch (error) {
-    return next(error);
+    return next(withHotelUserMessage(error, "itinerary"));
   }
 };
 
@@ -59,6 +60,6 @@ export const updateHotelItineraryCouponController = async (req, res, next) => {
       meta: null,
     });
   } catch (error) {
-    return next(error);
+    return next(withHotelUserMessage(error));
   }
 };
