@@ -13,7 +13,8 @@ mock.module(new URL("../src/config/mailer.js", import.meta.url).href, {
     },
   },
 });
-const { formatBusDateTime, getBusTicketData } = await import("../src/modules/bus/ticketEmail/busTicketData.js");
+const { formatLocalDateTime: formatBusDateTime } = await import("../src/utils/bookingFormat.js");
+const { getBusTicketData } = await import("../src/modules/bus/ticketEmail/busTicketData.js");
 const { busTicketEmailTemplate } = await import("../src/modules/bus/ticketEmail/busTicketEmail.template.js");
 const { sendBusTicketEmail } = await import("../src/modules/bus/ticketEmail/busTicketEmail.service.js");
 

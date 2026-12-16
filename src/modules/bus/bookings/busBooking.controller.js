@@ -1,9 +1,10 @@
 import { asyncHandler } from "../../../middleware/asyncHandler.js";
 import { sendSuccess } from "../../../utils/response/ApiResponse.js";
+import { readBookingLogo } from "../../../utils/bookingPdf.js";
 import BusBooking from "../payments/busBooking.model.js";
 import { busCouponPricing } from "../payments/busCoupons.js";
 import { getBusTicketData } from "../ticketEmail/busTicketData.js";
-import { createBusInvoicePdf, createBusTicketPdf, readBusTicketLogo } from "../ticketEmail/busTicketPdf.js";
+import { createBusInvoicePdf, createBusTicketPdf } from "../ticketEmail/busTicketPdf.js";
 import { ensureBusBookingRefNo, busBookingIdFilter } from "./busBookingRefNo.js";
 
 const summary = async (booking) => {
@@ -115,7 +116,7 @@ const sendBookingPdf = async (req, res, name, createPdf) => {
   }
 
   const bookingRefNo = await ensureBusBookingRefNo(booking);
-  const pdf = await createPdf(getBusTicketData({ ...booking, bookingRefNo }), await readBusTicketLogo());
+  const pdf = await createPdf(getBusTicketData({ ...booking, bookingRefNo }), await readBookingLogo());
   return res
     .set({
       "Content-Type": "application/pdf",

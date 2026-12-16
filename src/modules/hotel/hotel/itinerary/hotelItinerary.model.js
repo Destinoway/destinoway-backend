@@ -166,6 +166,20 @@ const hotelItinerarySchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    confirmationEmailStatus: {
+      type: String,
+      enum: ["pending", "sending", "sent", "failed", null],
+      default: null,
+      index: true,
+    },
+    confirmationEmailAttempts: {
+      type: Number,
+      default: 0,
+    },
+    confirmationEmailAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

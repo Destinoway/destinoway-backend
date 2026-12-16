@@ -28,6 +28,7 @@ import "./modules/promotionEngine/couponExpiry.job.js";
 import "./modules/hotel/supplier/akbar/akbarTokenRefresh.cron.js";
 import "./modules/auth/sessionCleanup.cron.js";
 import "./modules/bus/ticketEmail/busTicket.cron.js";
+import "./modules/hotel/hotel/voucher/hotelVoucher.cron.js";
 
 const PORT = process.env.PORT || 8000;
 
