@@ -471,6 +471,10 @@
               <input name="customerName" required minlength="2" maxlength="200" />
             </label>
             <label>
+              Customer email *
+              <input name="email" type="email" required autocomplete="email" />
+            </label>
+            <label>
               Mobile number *
               <input name="mobile" required inputmode="tel" placeholder="9876543210" />
             </label>
@@ -899,6 +903,7 @@
         const formData = new FormData(form);
         const payload = {
           customerName: formData.get("customerName").trim(),
+          email: formData.get("email").trim(),
           mobile: formData.get("mobile").trim(),
           mobileCountryCode: formData.get("mobileCountryCode").trim() || "+91",
           address: {
@@ -935,7 +940,7 @@
             auth: true,
           });
           element("created-request-id").textContent =
-            `Medicine request ID: ${result.data.requestId}`;
+            result.message || "Medicine request received successfully.";
           element("response-output").textContent = JSON.stringify(result, null, 2);
           setStatus("submit-status", "");
           showStep(3);

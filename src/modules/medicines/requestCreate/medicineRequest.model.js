@@ -13,6 +13,12 @@ export const MEDICINE_REQUEST_STATUSES = [
   "cancelled",
 ];
 
+export const MEDICINE_REQUEST_UPDATE_STATUSES = [
+  "pending",
+  "delivered",
+  "cancelled",
+];
+
 const deliveryAddressSchema = new mongoose.Schema(
   {
     flatHouse: {
@@ -155,6 +161,13 @@ const medicineRequestSchema = new mongoose.Schema(
       trim: true,
       default: "+91",
     },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: 254,
+      match: /^\S+@\S+\.\S+$/,
+    },
     deliveryAddress: {
       type: deliveryAddressSchema,
       required: true,
@@ -176,6 +189,19 @@ const medicineRequestSchema = new mongoose.Schema(
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
+      default: null,
+    },
+    emailNotificationStatus: {
+      type: String,
+      enum: ["pending", "sent", "failed"],
+      default: "pending",
+    },
+    emailNotificationError: {
+      type: String,
+      default: "",
+    },
+    emailNotifiedAt: {
+      type: Date,
       default: null,
     },
   },

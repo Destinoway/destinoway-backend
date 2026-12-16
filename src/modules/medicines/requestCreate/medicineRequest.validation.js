@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { MEDICINE_REQUEST_STATUSES } from "./medicineRequest.model.js";
+import { MEDICINE_REQUEST_UPDATE_STATUSES } from "./medicineRequest.model.js";
 
 export const createMedicineRequestValidation = Joi.object({
   requestId: Joi.string().trim().max(100).allow("", null),
@@ -12,6 +12,7 @@ export const createMedicineRequestValidation = Joi.object({
     )
     .min(1),
   customerName: Joi.string().trim().min(2).max(200).required(),
+  email: Joi.string().trim().lowercase().email().max(254).required(),
   mobile: Joi.string()
     .trim()
     .pattern(/^\+?[0-9][0-9\s()-]{6,19}$/)
@@ -37,7 +38,21 @@ export const createMedicineRequestValidation = Joi.object({
 
 export const updateMedicineRequestStatusValidation = Joi.object({
   status: Joi.string()
-    .valid(...MEDICINE_REQUEST_STATUSES)
+    .valid(...MEDICINE_REQUEST_UPDATE_STATUSES)
     .required(),
-  remarks: Joi.string().trim().max(1000).allow(""),
+  remarks: Joi.when("status", {
+    is: "cancelled",
+    then: Joi.string()
+      .trim()
+      .min(5)
+      .max(1000)
+      .required()
+      .messages({
+        "any.required": "Please provide a valid reason for cancellation.",
+        "string.empty": "Please provide a valid reason for cancellation.",
+        "string.min":
+          "Please provide a valid reason for cancellation (at least 5 characters).",
+      }),
+    otherwise: Joi.string().trim().max(1000).allow(""),
+  }),
 });

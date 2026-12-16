@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import mongoose from "mongoose";
@@ -7,9 +7,31 @@ import { queryBuilder } from "../../../utils/queryBuilder.js";
 import { s3 } from "../../../config/s3.config.js";
 import MedicineProduct from "../productAdd/medicineProduct.model.js";
 import PrescriptionUpload from "../prescriptionUpload/prescriptionUpload.model.js";
+import { sendMedicineRequestEmail } from "./medicineRequest.email.js";
 import MedicineRequest, {
-  MEDICINE_REQUEST_STATUSES,
+  MEDICINE_REQUEST_UPDATE_STATUSES,
 } from "./medicineRequest.model.js";
+
+const createMedicineRequestWithCode = async (requestData) => {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await MedicineRequest.create({
+        ...requestData,
+        requestCode: String(randomInt(100_000_000_000, 1_000_000_000_000)),
+      });
+    } catch (error) {
+      const requestCodeCollision =
+        error?.code === 11000 &&
+        (error.keyPattern?.requestCode || error.keyValue?.requestCode);
+
+      if (!requestCodeCollision || attempt === 2) {
+        throw error;
+      }
+    }
+  }
+
+  throw new ApiError(500, "Medicine request could not be created");
+};
 
 export const createMedicineRequestService = async (payload, customer) => {
   const requestedProducts = payload.products || [];
@@ -57,7 +79,7 @@ export const createMedicineRequestService = async (payload, customer) => {
     prescriptionUploads = await PrescriptionUpload.find({
       customerId: customer._id,
       $or: uploadMatches,
-    }).select("_id");
+    }).select("_id s3Key contentType");
 
     if (!prescriptionUploads.length) {
       throw new ApiError(404, "Prescription upload request not found");
@@ -73,14 +95,14 @@ export const createMedicineRequestService = async (payload, customer) => {
           ? "prescription"
           : "general";
 
-  const medicineRequest = await MedicineRequest.create({
-    requestCode: `MED-${randomUUID().toUpperCase()}`,
+  const medicineRequest = await createMedicineRequestWithCode({
     customerId: customer._id,
     requestSource,
     products,
     prescriptionUploadRequestId: payload.requestId || null,
     prescriptionUploadIds: prescriptionUploads.map((upload) => upload._id),
     customerName: payload.customerName,
+    email: payload.email,
     mobile: payload.mobile,
     mobileCountryCode: payload.mobileCountryCode || customer.mobileCountryCode || "+91",
     deliveryAddress: payload.address,
@@ -94,6 +116,28 @@ export const createMedicineRequestService = async (payload, customer) => {
       },
     ],
   });
+
+  const notificationUpdate = {
+    emailNotificationStatus: "sent",
+    emailNotificationError: "",
+    emailNotifiedAt: new Date(),
+  };
+  try {
+    await sendMedicineRequestEmail(medicineRequest, prescriptionUploads);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("MEDICINE REQUEST EMAIL: send failed", {
+      requestId: medicineRequest.requestCode,
+      message,
+    });
+    notificationUpdate.emailNotificationStatus = "failed";
+    notificationUpdate.emailNotificationError = message.slice(0, 500);
+    notificationUpdate.emailNotifiedAt = null;
+  }
+  await MedicineRequest.updateOne(
+    { _id: medicineRequest._id },
+    { $set: notificationUpdate },
+  );
 
   return {
     requestId: medicineRequest.requestCode,
@@ -116,6 +160,10 @@ export const getMedicineRequestsService = async (query) =>
   });
 
 const findMedicineRequest = async (identifier) => {
+  if (typeof identifier === "string" && /^\d{12}$/.test(identifier)) {
+    return MedicineRequest.findOne({ requestCode: identifier });
+  }
+
   const filter = mongoose.Types.ObjectId.isValid(identifier)
     ? { _id: identifier }
     : { requestCode: identifier };
@@ -192,8 +240,14 @@ export const updateMedicineRequestStatusService = async (
   { status, remarks = "" },
   actor,
 ) => {
-  if (!MEDICINE_REQUEST_STATUSES.includes(status)) {
+  if (!MEDICINE_REQUEST_UPDATE_STATUSES.includes(status)) {
     throw new ApiError(400, "Invalid medicine request status");
+  }
+  if (status === "cancelled" && (!remarks || remarks.trim().length < 5)) {
+    throw new ApiError(
+      400,
+      "Please provide a valid reason for cancellation (at least 5 characters).",
+    );
   }
 
   const request = await findMedicineRequest(identifier);
