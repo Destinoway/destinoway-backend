@@ -1,10 +1,9 @@
-import { readFile } from "node:fs/promises";
 import { sendMail } from "../../../config/mailer.js";
 import { ensureBusBookingRefNo } from "../bookings/busBookingRefNo.js";
 import BusBooking from "../payments/busBooking.model.js";
 import { getBusTicketData } from "./busTicketData.js";
 import { busTicketEmailTemplate } from "./busTicketEmail.template.js";
-import { createBusInvoicePdf, createBusTicketPdf } from "./busTicketPdf.js";
+import { createBusInvoicePdf, createBusTicketPdf, readBusTicketLogo } from "./busTicketPdf.js";
 
 const MAX_ATTEMPTS = 5;
 const STALE_SENDING_MS = 15 * 60 * 1000;
@@ -41,7 +40,7 @@ export const sendBusTicketEmail = async (bookingId) => {
     attempt = { _id: bookingId, ticketEmailStatus: "sending", ticketEmailAttempts: booking.ticketEmailAttempts };
 
     const ticket = getBusTicketData({ ...booking, bookingRefNo: await ensureBusBookingRefNo(booking) });
-    const logo = await readFile(new URL("../../mail/assets/destinoway-logo.png", import.meta.url));
+    const logo = await readBusTicketLogo();
     const [ticketPdf, invoicePdf] = await Promise.all([
       createBusTicketPdf(ticket, logo),
       createBusInvoicePdf(ticket, logo),

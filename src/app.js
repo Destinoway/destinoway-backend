@@ -72,7 +72,7 @@ app.use(
       "https://destinoway.com"
     ],
     credentials: true,
-    exposedHeaders: ["X-Request-Id"],
+    exposedHeaders: ["X-Request-Id", "Content-Disposition"],
     allowedHeaders: ["Content-Type", "Authorization", "Accept", "currency"],
   }),
 );
