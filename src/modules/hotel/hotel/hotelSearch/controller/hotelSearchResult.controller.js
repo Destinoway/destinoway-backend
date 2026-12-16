@@ -59,6 +59,7 @@ import {
 import {
   getHotelSearchResults,
 } from "../service/hotelSearchResult.service.js";
+import { getHotelErrorUserMessage } from "../../utils/hotelUserMessage.js";
 
 export const getHotelSearchResultsController = asyncHandler(
   async (req, res) => {
@@ -123,7 +124,9 @@ export const getHotelSearchResultsController = asyncHandler(
       return sendError(
         res,
         error.message || "Unable to fetch hotel search results",
-        error.statusCode || 500
+        error.statusCode || 500,
+        null,
+        getHotelErrorUserMessage(error, "search")
       );
     }
   }

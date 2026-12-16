@@ -14,6 +14,7 @@ import {
   runWithBusCertificationPaymentOrder,
 } from "../utils/busLogger.js";
 import { getBusBookingUserMessage } from "../utils/busUserMessage.js";
+import { queueBusTicketEmail, sendBusTicketEmail } from "../ticketEmail/busTicketEmail.service.js";
 
 const fail = (message, statusCode = 409) => {
   const error = new Error(message);
@@ -199,7 +200,11 @@ const reconcileTicket = async (booking) => {
   } catch (error) {
     booking.lastError = `Ticket lookup pending: ${error.message}`;
   }
+  const confirmed = booking.supplierStatus === "confirmed";
+  if (confirmed) await queueBusTicketEmail(booking._id);
   await booking.save();
+  // Not awaited: the customer should not wait for the PDFs and the email.
+  if (confirmed) void sendBusTicketEmail(booking._id);
   return state(booking);
 };
 
@@ -292,6 +297,16 @@ export const reconcileBusPayment = async ({ bookingId, userId }) => {
   if (booking.paymentStatus !== "captured" || !["pending_confirmation", "confirmed", "unknown"].includes(booking.supplierStatus)) fail("Bus booking is not ready for ticket lookup");
   if (booking.supplierStatus === "confirmed") return state(booking);
   return reconcileTicket(booking);
+};
+
+// Background check for paid bookings whose ticket was not confirmed right away.
+export const reconcilePendingBusTickets = async () => {
+  const bookings = await BusBooking.find({
+    paymentStatus: "captured",
+    supplierStatus: { $in: ["pending_confirmation", "unknown"] },
+    createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+  }).sort({ createdAt: -1 }).limit(20);
+  for (const booking of bookings) await reconcileTicket(booking);
 };
 
 export const cancelBusBooking = async ({ bookingId, userId, remarks = "" }) => {

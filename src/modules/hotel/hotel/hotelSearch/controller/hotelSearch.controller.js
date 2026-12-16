@@ -10,6 +10,10 @@ import {
 import {
   searchHotels,
 } from "../service/hotelSearch.service.js";
+import {
+  getHotelErrorUserMessage,
+  getHotelSearchUserMessage,
+} from "../../utils/hotelUserMessage.js";
 
 
 // =========================================================
@@ -62,7 +66,7 @@ export const searchHotelsController =
 
       return sendSuccess(
         res,
-        result,
+        { ...result, userMessage: getHotelSearchUserMessage(result) },
         "Hotel search started successfully"
       );
     } catch (error) {
@@ -70,7 +74,10 @@ export const searchHotelsController =
       return sendError(
         res,
         error.message ||
-          "Hotel search failed"
+          "Hotel search failed",
+        500,
+        null,
+        getHotelErrorUserMessage(error, "search")
       );
     }
   });

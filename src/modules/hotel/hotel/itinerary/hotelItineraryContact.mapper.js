@@ -1,3 +1,4 @@
+import { getSupplierContactEmail } from "../../../../config/supplierContact.js";
 import { normalizeMobileCountryCode } from "../../../../utils/mobileNumber.js";
 
 export const mapContactInfo = (contactInfo) => ({
@@ -9,7 +10,7 @@ export const mapContactInfo = (contactInfo) => ({
   // Akbar sends booking vouchers and notifications to ContactInfo.Email.
   // Route those messages to our inbox; the guest email is stored separately
   // and used by our own booking confirmation email.
-  Email: "info@destinoway.com",
+  Email: getSupplierContactEmail(),
   Address: contactInfo.address.trim(),
   State: contactInfo.state.trim(),
   City: contactInfo.city.trim(),

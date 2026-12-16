@@ -1,6 +1,7 @@
 import HotelItinerary, {
   generateHotelBookingRefNo,
 } from "./hotelItinerary.model.js";
+import { getSupplierContactEmail } from "../../../../config/supplierContact.js";
 import { mapContactInfo, mapStoredContactInfo, mapStoredRooms } from "./hotelItineraryContact.mapper.js";
 import { getVerifiedSupplierTotal, assertCurrentDraftPricing } from "../utils/hotelRoomGroupPricing.js";
 import { createAkbarHotelItineraryAPI } from "./adapters/akbar/api/createHotelItinerary.api.js";
@@ -124,7 +125,7 @@ const mapSupplierGuest = (guest) => ({
   MobileNo: guest.mobileNo?.trim() ?? "",
   PaxType: guest.paxType,
   Age: guest.paxType === "A" ? "25" : String(guest.age),
-  Email: guest.email?.trim() ?? "",
+  Email: guest.email?.trim() ? getSupplierContactEmail() : "",
   Pan: guest.pan?.trim() ?? "",
 });
 

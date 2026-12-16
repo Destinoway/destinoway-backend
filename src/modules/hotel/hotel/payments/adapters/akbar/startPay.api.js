@@ -283,6 +283,7 @@ import "dotenv/config";
 import os from "node:os";
 import axios from "axios";
 
+import { getSupplierContactEmail } from "../../../../../../config/supplierContact.js";
 import AkbarToken from "../../../../supplier/akbar/akbarToken.model.js";
 
 import {
@@ -503,7 +504,7 @@ const buildStartPayPayload = ({
   SID: itinerary.SID ?? null,
   TUI: tui,
   ClientID: config.clientId,
-  Email: booking.contactInfo.email,
+  Email: getSupplierContactEmail(),
   Promo: null,
   TransactionID: transactionId,
   PaymentType: "",

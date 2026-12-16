@@ -8,6 +8,7 @@ import {
   verifyHotelPayment,
 } from "./hotelPayment.service.js";
 import { logHotelEvent } from "../utils/hotelObservability.js";
+import { withHotelUserMessage } from "../utils/hotelUserMessage.js";
 
 const sendError = (res, message, statusCode) =>
   res.status(statusCode).json({
@@ -32,7 +33,7 @@ export const createHotelPaymentOrderController = async (req, res, next) => {
       meta: null,
     });
   } catch (error) {
-    return next(error);
+    return next(withHotelUserMessage(error));
   }
 };
 
@@ -58,7 +59,7 @@ export const verifyHotelPaymentController = async (req, res, next) => {
       meta: null,
     });
   } catch (error) {
-    return next(error);
+    return next(withHotelUserMessage(error, "verifyPayment"));
   }
 };
 
@@ -77,7 +78,7 @@ export const hotelPaymentStatusController = async (req, res, next) => {
       meta: null,
     });
   } catch (error) {
-    return next(error);
+    return next(withHotelUserMessage(error));
   }
 };
 

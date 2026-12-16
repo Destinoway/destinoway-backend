@@ -8,7 +8,7 @@ import { revokeSessionByRefreshToken } from "../session.service.js";
 import { verifyRefreshToken } from "../../../utils/authentication/token.util.js";
 
 export const logoutCustomer = asyncHandler(async (req, res) => {
-  const { refreshToken } = req.body;
+  const { refreshToken } = req.body ?? {};
 
   if (!refreshToken) {
     return sendError(res, "Refresh token required", 400);
