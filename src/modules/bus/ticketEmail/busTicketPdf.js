@@ -24,7 +24,7 @@ const renderPdf = (title, logo, draw) =>
 
     doc.moveDown(1.5);
     doc.font("Helvetica").fontSize(9).fillColor(GREY)
-      .text("This is a computer generated document. For help, write to support@destinoway.in.", LEFT, doc.y, {
+      .text("This is a computer generated document. For help, write to info@destinoway.com.", LEFT, doc.y, {
         width: WIDTH,
         align: "center",
       });

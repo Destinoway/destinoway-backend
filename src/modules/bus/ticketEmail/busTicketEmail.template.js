@@ -34,7 +34,7 @@ export const busTicketEmailTemplate = (ticket) => `<!DOCTYPE html>
         ${ticket.passengers.map(({ name, seat, ticketNumber }) =>
           `<tr>${[name, seat, ticketNumber].map((value) => cell(value)).join("")}</tr>`).join("")}
       </table>
-      <p style="margin:20px 0 0;color:#5b6475">Please carry your ticket and a valid photo ID. For help, write to <a href="mailto:support@destinoway.in">support@destinoway.in</a>.</p>
+      <p style="margin:20px 0 0;color:#5b6475">Please carry your ticket and a valid photo ID. For help, write to <a href="mailto:info@destinoway.com">info@destinoway.com</a>.</p>
     </td></tr>
   </table>
 </body>
