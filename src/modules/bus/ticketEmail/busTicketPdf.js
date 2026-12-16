@@ -1,9 +1,13 @@
+import { readFile } from "node:fs/promises";
 import PDFDocument from "pdfkit";
 
 const BLUE = "#0B2DB2";
 const GREY = "#5B6475";
 const LEFT = 40;
 const WIDTH = 515;
+
+export const readBusTicketLogo = () =>
+  readFile(new URL("../../mail/assets/destinoway-logo.png", import.meta.url));
 
 // The built-in PDF fonts have no rupee sign, so amounts use "INR".
 const renderPdf = (title, logo, draw) =>
