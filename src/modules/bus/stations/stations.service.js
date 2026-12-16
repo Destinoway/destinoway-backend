@@ -12,7 +12,7 @@ const DEFAULT_LIST_TTL_SECONDS = 60 * 60;
 // Each term has its own entry. Bump the version when station-fetch behavior
 // changes so older entries cannot keep serving autocomplete results.
 const cacheKey = (term) =>
-  `AKBAR:bus:stations:v3:${process.env.AKBAR_BUS_REGION_ID || "1"}:${term || "_default"}`;
+  `AKBAR:bus:stations:v4:${process.env.AKBAR_BUS_REGION_ID || "1"}:${term || "_default"}`;
 
 const readCache = async (key) => {
   try {
@@ -55,7 +55,7 @@ export const getBusStationsService = async ({ term = "", type, refresh = false }
     if (normalizedTerm) {
       stations = stations.filter((station) =>
         station.name.toLowerCase().includes(normalizedTerm) ||
-        String(station.alternateCity || "").toLowerCase().includes(normalizedTerm),
+        (station.alternateCity || "").toLowerCase().includes(normalizedTerm),
       );
     }
 
@@ -70,7 +70,12 @@ export const getBusStationsService = async ({ term = "", type, refresh = false }
   }
 
   if (type) {
-    stations = stations.filter((station) => station.type === type);
+    // Term searches return type "all": the city works as both origin and
+    // destination. Report it as the requested type so the response is unchanged.
+    stations = stations
+      .filter((station) =>
+        station.type === type || (station.type === "all" && type !== "popular"))
+      .map((station) => ({ ...station, type }));
   }
 
   return { stations, source };
