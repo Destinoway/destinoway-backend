@@ -14,6 +14,8 @@ import {
   runWithBusCertificationPaymentOrder,
 } from "../utils/busLogger.js";
 import { getBusBookingUserMessage } from "../utils/busUserMessage.js";
+import { pendingEmail } from "../../cancellation/bookingEmailJob.js";
+import { busCancellationNotice } from "./busCancellationNotice.js";
 import { notifyBusBookingConfirmed } from "./busBookingNotification.js";
 import { queueBusTicketEmail, sendBusTicketEmail } from "../ticketEmail/busTicketEmail.service.js";
 
@@ -341,14 +343,19 @@ export const cancelBusBooking = async ({ bookingId, userId, remarks = "" }) => {
     }
     claimed.cancellationId = String(response.cancellationID);
     claimed.cancellationStatus = "submitted";
+    claimed.cancellationEmail = pendingEmail();
+    claimed.refundAlert = pendingEmail();
     await claimed.save();
   } catch (error) {
     // The supplier may have accepted the request before the response was lost.
     await BusBooking.updateOne(
       { _id: claimed._id, cancellationStatus: "processing" },
-      { $set: { cancellationStatus: "unknown" } },
+      { $set: { cancellationStatus: "unknown", refundAlert: pendingEmail() } },
     );
+    void busCancellationNotice.unclear(claimed._id);
     throw error;
   }
+  // Not awaited: the customer should not wait for the emails and the push.
+  void busCancellationNotice.cancelled(claimed);
   return state(claimed);
 };

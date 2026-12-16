@@ -183,7 +183,7 @@ export const getHotelBookingByUserService = async (userId, bookingRefNo) => {
     userId,
     bookingRefNo,
   })
-    .select("-__v -itineraryResponse -supplierBookingResponse -confirmationEmailStatus -confirmationEmailAttempts -confirmationEmailAt")
+    .select("-__v -itineraryResponse -supplierBookingResponse -confirmationEmailStatus -confirmationEmailAttempts -confirmationEmailAt -cancellationEmail -refundAlert")
     .lean();
 
   if (!booking) {

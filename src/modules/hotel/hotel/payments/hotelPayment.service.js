@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import HotelItinerary from "../itinerary/hotelItinerary.model.js";
 import PaymentGateway from "../../../gateways/models/paymentGateway.model.js";
 import HotelPaymentTransaction from "./models/hotelPaymentTransaction.model.js";
+import { pendingEmail } from "../../../cancellation/bookingEmailJob.js";
+import { hotelCancellationNotice } from "./hotelCancellationNotice.js";
 import { sendHotelVoucherEmail } from "../voucher/hotelVoucherEmail.service.js";
 import { publishNotification } from "../../../notification/notification.service.js";
 import { createHotelPaymentGateway } from "./paymentGateway.factory.js";
@@ -622,7 +624,7 @@ export const cancelHotelBooking = async ({
           ? "cancelled"
           : "failed";
 
-    await tracePaymentStep(
+    const savedBooking = await tracePaymentStep(
       correlationId,
       "cancellation.persist_supplier_result",
       {
@@ -645,12 +647,18 @@ export const cancelHotelBooking = async ({
                 finalStatus === "failed"
                   ? supplierMessage ?? "AKBAR rejected the cancellation"
                   : null,
-              ...(cancelled ? { cancelledAt: new Date() } : {}),
+              ...(cancelled
+                ? { cancelledAt: new Date(), cancellationEmail: pendingEmail() }
+                : {}),
+              ...(finalStatus === "failed" ? {} : { refundAlert: pendingEmail() }),
             },
           },
           { new: true, runValidators: true }
         )
     );
+    // Not awaited: the customer should not wait for the emails and the push.
+    if (cancelled) void hotelCancellationNotice.cancelled(savedBooking);
+    else if (finalStatus === "unknown") void hotelCancellationNotice.unclear(claimedBooking._id);
     return {
       bookingRefNo: claimedBooking.bookingRefNo ?? null,
       cancellationStatus: finalStatus,
@@ -684,11 +692,13 @@ export const cancelHotelBooking = async ({
               cancellationStatus: finalStatus,
               cancellationRequestSent: requestMayHaveReachedSupplier,
               cancellationError: error.message,
+              ...(finalStatus === "unknown" ? { refundAlert: pendingEmail() } : {}),
             },
           },
           { runValidators: true }
         )
     );
+    if (finalStatus === "unknown") void hotelCancellationNotice.unclear(claimedBooking._id);
     throw error;
   }
 };

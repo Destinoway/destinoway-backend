@@ -180,6 +180,17 @@ const hotelItinerarySchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // See modules/cancellation/bookingEmailJob.js
+    cancellationEmail: {
+      status: { type: String, index: true },
+      attempts: Number,
+      at: Date,
+    },
+    refundAlert: {
+      status: { type: String, index: true },
+      attempts: Number,
+      at: Date,
+    },
   },
   { timestamps: true }
 );

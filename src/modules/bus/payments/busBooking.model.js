@@ -52,6 +52,9 @@ const busBookingSchema = new mongoose.Schema({
   ticketEmailStatus: { type: String, enum: ["pending", "sending", "sent", "failed"], default: null },
   ticketEmailAttempts: { type: Number, default: 0 },
   ticketEmailAt: { type: Date, default: null },
+  // See modules/cancellation/bookingEmailJob.js
+  cancellationEmail: { status: { type: String, index: true }, attempts: Number, at: Date },
+  refundAlert: { status: { type: String, index: true }, attempts: Number, at: Date },
 }, { timestamps: true });
 
 busBookingSchema.index({ userId: 1, createdAt: -1, _id: -1 });
