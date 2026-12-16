@@ -13,6 +13,7 @@ import {
   registerBusCertificationPaymentOrder,
   runWithBusCertificationPaymentOrder,
 } from "../utils/busLogger.js";
+import { getBusBookingUserMessage } from "../utils/busUserMessage.js";
 
 const fail = (message, statusCode = 409) => {
   const error = new Error(message);
@@ -38,6 +39,7 @@ const state = async (booking) => ({
   refundId: booking.refundId,
   cancellationStatus: booking.cancellationStatus ?? null,
   cancellationId: booking.cancellationId ?? null,
+  userMessage: getBusBookingUserMessage(booking),
 });
 
 const getOwned = async (bookingId, userId) => {

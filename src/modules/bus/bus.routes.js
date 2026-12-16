@@ -10,6 +10,7 @@ import travelItineraryRoutes from "./travelItinerary/travelItinerary.routes.js";
 import busBookingRoutes from "./bookings/busBooking.routes.js";
 import busPaymentRoutes from "./payments/busPayment.routes.js";
 import { captureBusCertificationRequest } from "./utils/busLogger.js";
+import { addBusUserMessage } from "./utils/busUserMessage.js";
 
 // Only mounts each bus sub-module. Routes are defined inside
 // each folder's own *.routes.js file.
@@ -27,5 +28,8 @@ router.use("/travel-itinerary", travelItineraryRoutes);
 router.use("/payments", busPaymentRoutes);
 
 router.use("/bookings", busBookingRoutes);
+
+// Must stay last so it sees errors from every bus route above.
+router.use(addBusUserMessage);
 
 export default router;

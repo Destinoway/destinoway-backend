@@ -13,10 +13,12 @@ export const sendError = (
   message = "Something went wrong",
   status = 500,
   details = null,
+  userMessage = null,
 ) => {
   return res.status(status).json({
     success: false,
     message,
+    ...(userMessage && { userMessage }),
     error: { statusCode: status, ...(details && { details }) },
   });
 };

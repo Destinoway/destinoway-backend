@@ -13,5 +13,6 @@ export const errorHandler = (err, req, res, next) => {
     err.message || "Something went wrong",
     err.statusCode || 500,
     err.details || null,
+    err.userMessage || null,
   );
 };
