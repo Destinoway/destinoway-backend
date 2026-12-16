@@ -44,6 +44,7 @@ import userRoutes from "./modules/user/user.routes.js";
 import wishlistRoutes from "./modules/wishlist/wishlist.routes.js";
 import notificationRoutes, { adminNotificationRoutes } from "./modules/notification/notification.routes.js";
 import testRoutes from "./test.routes.js";
+import medicinesRoutes from "./modules/medicines/routes.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -128,6 +129,7 @@ app.use("/api/v1", wishlistRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/admin/notifications", adminNotificationRoutes);
 app.use("/api/v1", testRoutes);
+app.use("/api/v1", medicinesRoutes);
 //app.use("/api/v1", hotelDetails);
 app.use(errorHandler);
 export default app;
