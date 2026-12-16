@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Medicines - Request Flow Test</title>
+    <style>
+      :root {
+        font-family: Inter, Arial, sans-serif;
+        color: #17231e;
+        background: #f5f7f5;
+        font-synthesis: none;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 28px 16px 48px;
+      }
+
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+      }
+
+      .hero {
+        margin-bottom: 20px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(26px, 4vw, 36px);
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 21px;
+      }
+
+      h3 {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      .muted,
+      .help {
+        color: #637168;
+        line-height: 1.5;
+      }
+
+      .test-badge {
+        display: inline-block;
+        padding: 5px 9px;
+        border-radius: 999px;
+        background: #fff0cc;
+        color: #785200;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 10px;
+      }
+
+      .panel {
+        background: #fff;
+        border: 1px solid #dfe7e1;
+        border-radius: 14px;
+        padding: 22px;
+        margin: 16px 0;
+        box-shadow: 0 3px 12px rgb(21 48 32 / 4%);
+      }
+
+      .connection {
+        display: grid;
+        grid-template-columns: minmax(210px, 0.8fr) minmax(300px, 1.2fr);
+        gap: 14px;
+      }
+
+      label {
+        display: block;
+        font-size: 14px;
+        font-weight: 650;
+      }
+
+      input,
+      select,
+      textarea {
+        width: 100%;
+        border: 1px solid #cbd6ce;
+        border-radius: 8px;
+        padding: 11px 12px;
+        margin-top: 6px;
+        font: inherit;
+        color: inherit;
+        background: #fff;
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        outline: 3px solid rgb(30 123 82 / 16%);
+        border-color: #27835b;
+      }
+
+      input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: #176b49;
+      }
+
+      input[type="number"] {
+        max-width: 100px;
+      }
+
+      textarea {
+        min-height: 88px;
+        resize: vertical;
+      }
+
+      button {
+        border: 0;
+        border-radius: 8px;
+        padding: 11px 16px;
+        background: #176b49;
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:hover:not(:disabled) {
+        background: #10563a;
+      }
+
+      button.secondary {
+        background: #e8f2ec;
+        color: #18563b;
+      }
+
+      button.secondary:hover:not(:disabled) {
+        background: #dcebe1;
+      }
+
+      button:disabled {
+        opacity: 0.58;
+        cursor: not-allowed;
+      }
+
+      .toolbar,
+      .section-heading,
+      .actions,
+      .product-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .section-heading {
+        margin-bottom: 16px;
+      }
+
+      .step-indicator {
+        display: flex;
+        gap: 8px;
+        margin: 18px 0;
+      }
+
+      .step-pill {
+        flex: 1;
+        border-radius: 999px;
+        padding: 9px 12px;
+        text-align: center;
+        color: #627068;
+        background: #e8ece9;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .step-pill.active {
+        color: #fff;
+        background: #176b49;
+      }
+
+      .catalog-tools {
+        display: grid;
+        grid-template-columns: minmax(200px, 1fr) auto;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .catalog-tools input {
+        margin: 0;
+      }
+
+      .product-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+        gap: 14px;
+      }
+
+      .product-card {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        border: 1px solid #e0e7e2;
+        border-radius: 11px;
+        overflow: hidden;
+        background: #fff;
+      }
+
+      .product-image {
+        display: block;
+        width: 100%;
+        height: 150px;
+        object-fit: cover;
+        background: #edf2ee;
+      }
+
+      .product-image-placeholder {
+        display: grid;
+        place-items: center;
+        height: 150px;
+        background: #edf2ee;
+        color: #819087;
+        font-size: 13px;
+      }
+
+      .product-content {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 8px;
+        padding: 13px;
+      }
+
+      .product-pack,
+      .product-id {
+        color: #68766d;
+        font-size: 12px;
+      }
+
+      .product-description {
+        color: #536159;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .product-price {
+        margin-top: auto;
+        padding-top: 6px;
+        font-weight: 700;
+      }
+
+      .product-actions {
+        justify-content: flex-start;
+        margin-top: 4px;
+      }
+
+      .product-actions label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+      }
+
+      .quantity-wrap {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+      }
+
+      .quantity-wrap input {
+        margin: 0;
+        padding: 7px;
+      }
+
+      .upload-box {
+        border: 1px dashed #9cb5a4;
+        border-radius: 11px;
+        padding: 16px;
+        background: #fbfdfb;
+      }
+
+      .upload-box input {
+        max-width: 100%;
+      }
+
+      .upload-result,
+      .summary,
+      .result-box {
+        margin-top: 14px;
+        padding: 13px;
+        border-radius: 8px;
+        background: #f3f6f4;
+        overflow-wrap: anywhere;
+      }
+
+      .summary ul {
+        margin: 8px 0;
+        padding-left: 20px;
+      }
+
+      .address-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .full-width {
+        grid-column: 1 / -1;
+      }
+
+      .status {
+        min-height: 22px;
+        margin: 12px 0 0;
+        font-weight: 650;
+      }
+
+      .status.error {
+        color: #a42b20;
+      }
+
+      .status.success {
+        color: #176b49;
+      }
+
+      pre {
+        margin: 10px 0 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        overflow: auto;
+        max-height: 420px;
+        font-size: 12px;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      @media (max-width: 680px) {
+        body {
+          padding: 18px 12px 36px;
+        }
+
+        .panel {
+          padding: 17px;
+        }
+
+        .connection,
+        .catalog-tools,
+        .address-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .full-width {
+          grid-column: auto;
+        }
+
+        .toolbar,
+        .section-heading,
+        .actions {
+          align-items: stretch;
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="hero">
+        <span class="test-badge">TESTING ONLY</span>
+        <h1>Medicines</h1>
+        <p class="muted">Choose products or upload a prescription, then enter delivery details to submit a request.</p>
+      </header>
+
+      <section class="panel">
+        <div class="section-heading">
+          <h2>Backend connection</h2>
+        </div>
+        <div class="connection">
+          <label>
+            Backend URL
+            <input id="api-url" type="url" value="http://localhost:8000" />
+          </label>
+          <label>
+            Customer access token
+            <input
+              id="token"
+              type="password"
+              autocomplete="off"
+              placeholder="Paste accessToken from customer login"
+            />
+          </label>
+        </div>
+        <p class="help">Token stays in this page only; it is not saved in browser storage.</p>
+      </section>
+
+      <div class="step-indicator" aria-label="Request steps">
+        <div id="step-pill-1" class="step-pill active">1. Products & prescription</div>
+        <div id="step-pill-2" class="step-pill">2. Delivery details</div>
+      </div>
+
+      <section id="catalog-step" class="panel">
+        <div class="section-heading">
+          <div>
+            <h2>Browse products</h2>
+            <p id="catalog-count" class="help">Loading active products...</p>
+          </div>
+          <button id="reload-products" class="secondary" type="button">Reload products</button>
+        </div>
+        <div class="catalog-tools">
+          <input id="product-search" type="search" placeholder="Search products by name or pack size" />
+          <div id="selected-count" class="help">0 products selected</div>
+        </div>
+        <div id="product-grid" class="product-grid"></div>
+        <p id="catalog-error" class="status error" role="status"></p>
+
+        <div class="section-heading" style="margin-top: 28px">
+          <div>
+            <h2>Upload prescription</h2>
+            <p class="help">Optional. JPEG/PNG only; maximum 5 images, 5 MB each.</p>
+          </div>
+        </div>
+        <div class="upload-box">
+          <label>
+            Prescription images
+            <input id="prescription-files" type="file" accept="image/jpeg,image/png" multiple />
+          </label>
+          <div class="toolbar" style="margin-top: 12px">
+            <button id="upload-button" type="button">Upload prescription</button>
+            <span id="upload-status" class="help" role="status">No prescription uploaded.</span>
+          </div>
+          <div id="upload-result" class="upload-result" hidden>
+            <strong>Prescription upload request ID</strong>
+            <div id="upload-request-id"></div>
+            <p id="uploaded-files" class="help"></p>
+          </div>
+          <label style="margin-top: 14px">
+            Prescription upload request ID (auto-filled; editable)
+            <input id="manual-upload-request-id" type="text" placeholder="Optional upload request ID" />
+          </label>
+        </div>
+
+        <p id="step-one-status" class="status error" role="status"></p>
+        <div class="actions" style="margin-top: 18px">
+          <span class="help">Choose one or more products, upload a prescription, or do both.</span>
+          <button id="continue-button" type="button">Continue to delivery details</button>
+        </div>
+      </section>
+
+      <section id="address-step" class="panel" hidden>
+        <div class="section-heading">
+          <div>
+            <h2>Delivery details</h2>
+            <p class="help">Enter the customer contact and delivery address for this request.</p>
+          </div>
+        </div>
+        <div id="request-summary" class="summary"></div>
+        <details class="summary">
+          <summary>Inspect request payload</summary>
+          <pre id="request-payload-preview"></pre>
+        </details>
+        <form id="request-form">
+          <div class="address-grid">
+            <label>
+              Customer name *
+              <input name="customerName" required minlength="2" maxlength="200" />
+            </label>
+            <label>
+              Mobile number *
+              <input name="mobile" required inputmode="tel" placeholder="9876543210" />
+            </label>
+            <label>
+              Mobile country code
+              <input name="mobileCountryCode" value="+91" />
+            </label>
+            <label>
+              Flat / house *
+              <input name="flatHouse" required />
+            </label>
+            <label class="full-width">
+              Street / area *
+              <input name="streetArea" required />
+            </label>
+            <label>
+              Landmark
+              <input name="landmark" />
+            </label>
+            <label>
+              City *
+              <input name="city" required />
+            </label>
+            <label>
+              State *
+              <input name="state" required />
+            </label>
+            <label>
+              PIN code *
+              <input name="pinCode" required minlength="4" maxlength="10" />
+            </label>
+            <label class="full-width">
+              Delivery note
+              <input name="deliveryNote" />
+            </label>
+            <label class="full-width">
+              Note for the medicine team
+              <textarea name="customerNote"></textarea>
+            </label>
+          </div>
+          <p id="submit-status" class="status" role="status" aria-live="polite"></p>
+          <div class="actions" style="margin-top: 18px">
+            <button id="back-button" class="secondary" type="button">Back to products</button>
+            <button id="submit-button" type="submit">Submit medicine request</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="complete-step" class="panel" hidden>
+        <div class="section-heading">
+          <h2>Request submitted</h2>
+        </div>
+        <p id="created-request-id" class="status success"></p>
+        <pre id="response-output" class="result-box"></pre>
+        <button id="start-over-button" type="button" style="margin-top: 14px">Start another test</button>
+      </section>
+    </main>
+
+    <script>
+      const state = {
+        products: [],
+        selectedProducts: new Map(),
+        uploadRequestId: "",
+        uploadedFileCount: 0,
+      };
+
+      const element = (id) => document.getElementById(id);
+      const apiRoot = () => {
+        const baseUrl = element("api-url").value.trim().replace(/\/+$/, "");
+        return baseUrl.endsWith("/api/v1") ? baseUrl : `${baseUrl}/api/v1`;
+      };
+
+      const setStatus = (id, message, type = "") => {
+        const node = element(id);
+        node.textContent = message;
+        node.className = `status ${type}`;
+      };
+
+      const sendRequest = async (path, { method = "GET", body, formData = false, auth = false } = {}) => {
+        const headers = {};
+        if (auth) {
+          const token = element("token").value.trim();
+          if (!token) throw new Error("Paste a customer access token first.");
+          headers.Authorization = `Bearer ${token}`;
+        }
+        if (body && !formData) headers["Content-Type"] = "application/json";
+
+        const response = await fetch(`${apiRoot()}${path}`, {
+          method,
+          headers,
+          body: body ? (formData ? body : JSON.stringify(body)) : undefined,
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || result?.success === false) {
+          throw new Error(result?.message || `Request failed with HTTP ${response.status}`);
+        }
+        return result;
+      };
+
+      const productLabel = (product) => {
+        const price =
+          typeof product.indicativePrice === "number"
+            ? ` - ₹${product.indicativePrice.toFixed(2)} indicative`
+            : "";
+        return `${product.name} (${product.packSize})${price}`;
+      };
+
+      const renderProducts = () => {
+        const search = element("product-search").value.trim().toLowerCase();
+        const grid = element("product-grid");
+        grid.replaceChildren();
+
+        const visibleProducts = state.products.filter((product) =>
+          [product.name, product.packSize, product.description]
+            .filter(Boolean)
+            .some((value) => value.toLowerCase().includes(search)),
+        );
+
+        if (!visibleProducts.length) {
+          const empty = document.createElement("p");
+          empty.className = "help";
+          empty.textContent = state.products.length
+            ? "No products match your search."
+            : "No active products were found.";
+          grid.appendChild(empty);
+        }
+
+        visibleProducts.forEach((product) => {
+          const card = document.createElement("article");
+          card.className = "product-card";
+
+          if (product.imageUrl) {
+            const image = document.createElement("img");
+            image.className = "product-image";
+            image.src = product.imageUrl;
+            image.alt = product.name;
+            image.loading = "lazy";
+            image.onerror = () => {
+              const placeholder = document.createElement("div");
+              placeholder.className = "product-image-placeholder";
+              placeholder.textContent = "Image unavailable";
+              image.replaceWith(placeholder);
+            };
+            card.appendChild(image);
+          } else {
+            const placeholder = document.createElement("div");
+            placeholder.className = "product-image-placeholder";
+            placeholder.textContent = "No product image";
+            card.appendChild(placeholder);
+          }
+
+          const content = document.createElement("div");
+          content.className = "product-content";
+
+          const name = document.createElement("h3");
+          name.textContent = product.name;
+          content.appendChild(name);
+
+          const pack = document.createElement("div");
+          pack.className = "product-pack";
+          pack.textContent = product.packSize || "Pack size not specified";
+          content.appendChild(pack);
+
+          if (product.description) {
+            const description = document.createElement("div");
+            description.className = "product-description";
+            description.textContent = product.description;
+            content.appendChild(description);
+          }
+
+          const price = document.createElement("div");
+          price.className = "product-price";
+          price.textContent =
+            typeof product.indicativePrice === "number"
+              ? `₹${product.indicativePrice.toFixed(2)} indicative price`
+              : "Price confirmed after review";
+          content.appendChild(price);
+
+          const productId = document.createElement("div");
+          productId.className = "product-id";
+          productId.textContent = `ID: ${product._id}`;
+          content.appendChild(productId);
+
+          const actions = document.createElement("div");
+          actions.className = "product-actions";
+          const checkboxLabel = document.createElement("label");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = state.selectedProducts.has(product._id);
+          checkbox.setAttribute("aria-label", `Add ${product.name} to request`);
+          checkboxLabel.append(checkbox, document.createTextNode(" Add to request"));
+          actions.appendChild(checkboxLabel);
+
+          const quantityWrap = document.createElement("label");
+          quantityWrap.className = "quantity-wrap";
+          quantityWrap.hidden = !checkbox.checked;
+          quantityWrap.appendChild(document.createTextNode("Qty"));
+          const quantity = document.createElement("input");
+          quantity.type = "number";
+          quantity.min = "1";
+          quantity.step = "1";
+          quantity.value = state.selectedProducts.get(product._id)?.quantity || 1;
+          quantity.setAttribute("aria-label", `Quantity for ${product.name}`);
+          quantityWrap.appendChild(quantity);
+          actions.appendChild(quantityWrap);
+          content.appendChild(actions);
+
+          checkbox.addEventListener("change", () => {
+            if (checkbox.checked) {
+              state.selectedProducts.set(product._id, {
+                product,
+                quantity: Number(quantity.value) || 1,
+              });
+            } else {
+              state.selectedProducts.delete(product._id);
+            }
+            renderProducts();
+          });
+
+          quantity.addEventListener("change", () => {
+            const selected = state.selectedProducts.get(product._id);
+            if (!selected) return;
+            const count = Number(quantity.value);
+            if (!Number.isInteger(count) || count < 1) {
+              quantity.value = String(selected.quantity);
+              return;
+            }
+            selected.quantity = count;
+            updateSelectedCount();
+          });
+
+          card.appendChild(content);
+          grid.appendChild(card);
+        });
+
+        updateSelectedCount();
+      };
+
+      const updateSelectedCount = () => {
+        const count = state.selectedProducts.size;
+        element("selected-count").textContent =
+          `${count} product${count === 1 ? "" : "s"} selected`;
+      };
+
+      const loadAllProducts = async () => {
+        const button = element("reload-products");
+        button.disabled = true;
+        element("catalog-count").textContent = "Loading active products...";
+        setStatus("catalog-error", "");
+
+        try {
+          const products = [];
+          let page = 1;
+          let totalPages = 1;
+
+          do {
+            const result = await sendRequest(
+              `/medicines/products?page=${page}&limit=100`,
+            );
+            products.push(...(result.data || []));
+            totalPages = Number(result.meta?.totalPages) || 1;
+            page += 1;
+          } while (page <= totalPages);
+
+          state.products = products;
+          renderProducts();
+          element("catalog-count").textContent =
+            `${products.length} active product${products.length === 1 ? "" : "s"}`;
+        } catch (error) {
+          element("catalog-count").textContent = "Could not load products.";
+          setStatus("catalog-error", error.message, "error");
+        } finally {
+          button.disabled = false;
+        }
+      };
+
+      element("reload-products").addEventListener("click", loadAllProducts);
+      element("product-search").addEventListener("input", renderProducts);
+
+      element("prescription-files").addEventListener("change", () => {
+        state.uploadRequestId = "";
+        state.uploadedFileCount = 0;
+        element("manual-upload-request-id").value = "";
+        element("upload-result").hidden = true;
+        element("upload-status").textContent = "Selection changed; upload these files to attach them.";
+      });
+
+      const uploadSelectedPrescriptions = async () => {
+        const files = Array.from(element("prescription-files").files);
+        if (!files.length) {
+          throw new Error("Choose one or more prescription images first.");
+        }
+        if (
+          files.length > 5 ||
+          files.some(
+            (file) =>
+              file.size > 5 * 1024 * 1024 ||
+              !["image/jpeg", "image/png"].includes(file.type),
+          )
+        ) {
+          throw new Error("Upload up to 5 JPEG/PNG images, maximum 5 MB each.");
+        }
+
+        const formData = new FormData();
+        files.forEach((file) => formData.append("files", file));
+        const uploadButton = element("upload-button");
+        const continueButton = element("continue-button");
+        uploadButton.disabled = true;
+        continueButton.disabled = true;
+        element("upload-status").textContent =
+          `Calling ${apiRoot()}/medicines/prescriptions/uploads...`;
+
+        try {
+          const result = await sendRequest("/medicines/prescriptions/uploads", {
+            method: "POST",
+            body: formData,
+            formData: true,
+            auth: true,
+          });
+          const uploadData = result.data;
+          const uploadRequestId = Array.isArray(uploadData)
+            ? uploadData[0]?.requestId || uploadData[0]?.id
+            : uploadData?.requestId;
+          if (!uploadRequestId) {
+            throw new Error("Upload succeeded but the response did not contain a request ID.");
+          }
+          state.uploadRequestId = String(uploadRequestId);
+          state.uploadedFileCount = Array.isArray(uploadData)
+            ? uploadData.length
+            : uploadData.uploads?.length || files.length;
+          element("manual-upload-request-id").value = state.uploadRequestId;
+          element("upload-request-id").textContent = state.uploadRequestId;
+          element("uploaded-files").textContent =
+            `${state.uploadedFileCount} image(s) uploaded successfully.`;
+          element("upload-result").hidden = false;
+          element("upload-status").textContent = "Prescription upload complete.";
+          return state.uploadRequestId;
+        } catch (error) {
+          element("upload-status").textContent = error.message;
+          throw error;
+        } finally {
+          uploadButton.disabled = false;
+          continueButton.disabled = false;
+        }
+      };
+
+      element("upload-button").addEventListener("click", async () => {
+        try {
+          await uploadSelectedPrescriptions();
+        } catch (error) {
+          setStatus("step-one-status", error.message, "error");
+        }
+      });
+
+      const getCurrentUploadRequestId = () =>
+        element("manual-upload-request-id").value.trim() || state.uploadRequestId;
+
+      const showStep = (step) => {
+        element("catalog-step").hidden = step !== 1;
+        element("address-step").hidden = step !== 2;
+        element("complete-step").hidden = step !== 3;
+        element("step-pill-1").classList.toggle("active", step === 1);
+        element("step-pill-2").classList.toggle("active", step === 2);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
+
+      element("continue-button").addEventListener("click", async (event) => {
+        const continueButton = event.currentTarget;
+        continueButton.disabled = true;
+        setStatus("step-one-status", "");
+
+        try {
+          const selectedFiles = element("prescription-files").files;
+          if (selectedFiles.length && !state.uploadRequestId) {
+            await uploadSelectedPrescriptions();
+          }
+
+          const requestId = getCurrentUploadRequestId();
+          const hasProducts = state.selectedProducts.size > 0;
+          if (!hasProducts && !requestId) {
+            setStatus("step-one-status", "Select at least one product or upload a prescription before continuing.", "error");
+            return;
+          }
+
+          const summary = element("request-summary");
+          summary.replaceChildren();
+
+          const title = document.createElement("strong");
+          title.textContent = "Request summary";
+          summary.appendChild(title);
+
+          const list = document.createElement("ul");
+          state.selectedProducts.forEach(({ product, quantity }) => {
+            const item = document.createElement("li");
+            item.textContent = `${product.name} (${product.packSize}) × ${quantity}`;
+            list.appendChild(item);
+          });
+          if (!state.selectedProducts.size) {
+            const item = document.createElement("li");
+            item.textContent = "No catalogue products selected";
+            list.appendChild(item);
+          }
+          summary.appendChild(list);
+
+          const uploadSummary = document.createElement("div");
+          uploadSummary.className = "help";
+          uploadSummary.textContent = requestId
+            ? `Prescription upload attached: ${state.uploadedFileCount || "existing"} image(s). Upload request ID: ${requestId}`
+            : "No prescription upload attached.";
+          summary.appendChild(uploadSummary);
+          showStep(2);
+        } catch (error) {
+          setStatus("step-one-status", error.message, "error");
+        } finally {
+          continueButton.disabled = false;
+        }
+      });
+
+      element("back-button").addEventListener("click", () => showStep(1));
+
+      element("request-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (!form.reportValidity()) return;
+
+        const formData = new FormData(form);
+        const payload = {
+          customerName: formData.get("customerName").trim(),
+          mobile: formData.get("mobile").trim(),
+          mobileCountryCode: formData.get("mobileCountryCode").trim() || "+91",
+          address: {
+            flatHouse: formData.get("flatHouse").trim(),
+            streetArea: formData.get("streetArea").trim(),
+            landmark: formData.get("landmark").trim(),
+            city: formData.get("city").trim(),
+            state: formData.get("state").trim(),
+            pinCode: formData.get("pinCode").trim(),
+            deliveryNote: formData.get("deliveryNote").trim(),
+          },
+          customerNote: formData.get("customerNote").trim(),
+        };
+
+        const requestId = getCurrentUploadRequestId();
+        if (requestId) payload.requestId = requestId;
+
+        if (state.selectedProducts.size) {
+          payload.products = Array.from(state.selectedProducts, ([productId, item]) => ({
+            productId,
+            quantity: item.quantity,
+          }));
+        }
+        element("request-payload-preview").textContent = JSON.stringify(payload, null, 2);
+
+        const button = element("submit-button");
+        button.disabled = true;
+        setStatus("submit-status", "Submitting request...");
+
+        try {
+          const result = await sendRequest("/medicines/requests", {
+            method: "POST",
+            body: payload,
+            auth: true,
+          });
+          element("created-request-id").textContent =
+            `Medicine request ID: ${result.data.requestId}`;
+          element("response-output").textContent = JSON.stringify(result, null, 2);
+          setStatus("submit-status", "");
+          showStep(3);
+        } catch (error) {
+          setStatus("submit-status", error.message, "error");
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      element("start-over-button").addEventListener("click", () => window.location.reload());
+
+      loadAllProducts();
+    </script>
+  </body>
+</html>
