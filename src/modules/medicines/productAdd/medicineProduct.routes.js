@@ -1,7 +1,7 @@
 import express from "express";
 import { protect } from "../../../middleware/auth.middleware.js";
 import { checkPermission } from "../../../middleware/checkPermission.js";
-import { validate } from "../../../middleware/validate.middleware.js";
+import { validate } from "../errors.js";
 import {
   createMedicineProduct,
   deleteMedicineProduct,

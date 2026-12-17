@@ -2,45 +2,24 @@ import express from "express";
 import { protect } from "../../../middleware/auth.middleware.js";
 import { checkPermission } from "../../../middleware/checkPermission.js";
 import { protectCustomer } from "../../../middleware/customerAuth.middleware.js";
-import { validate } from "../../../middleware/validate.middleware.js";
-import {
-  createMedicineRequest,
-  getAdminMedicineRequest,
-  getAdminMedicineRequests,
-  updateAdminMedicineRequestStatus,
-} from "./medicineRequest.controller.js";
-import {
-  createMedicineRequestValidation,
-  updateMedicineRequestStatusValidation,
-} from "./medicineRequest.validation.js";
+import { validate } from "../errors.js";
+import {createMedicineRequest,list,detail,update,photos,retry} from "./medicineRequest.controller.js";
+import {createMedicineRequestValidation} from "./medicineRequest.validation.js";
 
-const router = express.Router();
-
-router.post(
-  "/medicines/requests",
-  protectCustomer,
-  validate(createMedicineRequestValidation),
-  createMedicineRequest,
-);
-
-router.get(
-  "/admin/medicines/requests",
-  protect,
-  checkPermission("medicines", "read"),
-  getAdminMedicineRequests,
-);
-router.get(
-  "/admin/medicines/requests/:requestId",
-  protect,
-  checkPermission("medicines", "read"),
-  getAdminMedicineRequest,
-);
-router.patch(
-  "/admin/medicines/requests/:requestId/status",
-  protect,
-  checkPermission("medicines", "update"),
-  validate(updateMedicineRequestStatusValidation),
-  updateAdminMedicineRequestStatus,
-);
-
+const router=express.Router();
+const mine="/medicines/requests";
+const admin="/admin/medicines/requests";
+const canRead=checkPermission("medicineRequests","read");
+const canUpdate=checkPermission("medicineRequests","update");
+router.use([mine,admin],(req,res,next)=>{res.set("Cache-Control","private, no-store");next();});
+router.post(mine,protectCustomer,validate(createMedicineRequestValidation),createMedicineRequest);
+router.get(mine,protectCustomer,list);
+router.get(mine+"/:requestId",protectCustomer,detail);
+router.patch(mine+"/:requestId",protectCustomer,update);
+router.use(admin,protect);
+router.get(admin,canRead,list);
+router.get(admin+"/:requestId",canRead,detail);
+router.get(admin+"/:requestId/photos",canRead,photos);
+router.patch(admin+"/:requestId/status",canUpdate,update);
+router.post(admin+"/:requestId/alerts/:alertId/retry",canUpdate,retry);
 export default router;

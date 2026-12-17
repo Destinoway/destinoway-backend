@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
 import { s3 } from "../../../config/s3.config.js";
@@ -39,6 +40,13 @@ export const uploadPrescriptionsService = async (files, customerId) => {
     return getImageType(file.buffer);
   });
 
+  for (const {buffer} of files){
+    try {
+      await sharp(buffer,{limitInputPixels:32000000, failOn:"warning"}).resize(32,32).toBuffer();
+    } catch {
+      throw new ApiError(400,"A photo is damaged or too large to open. Choose a clear JPEG or PNG.");
+    }
+  }
   const requestId = randomUUID();
   const uploadedKeys = [];
 
@@ -93,12 +101,9 @@ export const uploadPrescriptionsService = async (files, customerId) => {
       ),
     );
 
-    cleanupResults.forEach((result, index) => {
+    cleanupResults.forEach((result) => {
       if (result.status === "rejected") {
-        console.error(
-          `Failed to clean up prescription upload ${uploadedKeys[index]}`,
-          result.reason,
-        );
+        console.error("Prescription upload cleanup failed");
       }
     });
 

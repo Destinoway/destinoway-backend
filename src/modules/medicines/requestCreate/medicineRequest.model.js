@@ -1,23 +1,7 @@
 import mongoose from "mongoose";
 
-export const MEDICINE_REQUEST_STATUSES = [
-  "pending",
-  "under_review",
-  "customer_contacted",
-  "quoted",
-  "awaiting_customer",
-  "confirmed",
-  "preparing",
-  "dispatched",
-  "delivered",
-  "cancelled",
-];
-
-export const MEDICINE_REQUEST_UPDATE_STATUSES = [
-  "pending",
-  "delivered",
-  "cancelled",
-];
+import { statuses } from "./workflow.js";
+export const MEDICINE_REQUEST_STATUSES = statuses;
 
 const deliveryAddressSchema = new mongoose.Schema(
   {
@@ -67,6 +51,8 @@ const statusHistorySchema = new mongoose.Schema(
       enum: MEDICINE_REQUEST_STATUSES,
       required: true,
     },
+    previousStatus: String,
+    action: String,
     remarks: {
       type: String,
       trim: true,
@@ -116,6 +102,21 @@ const medicineRequestProductSchema = new mongoose.Schema(
 
 const medicineRequestSchema = new mongoose.Schema(
   {
+    idempotencyKey: String,
+    payloadHash: String,
+    consentAt: Date,
+    alternatePhone: String,
+    reviews: [mongoose.Schema.Types.Mixed],
+    contacts: [mongoose.Schema.Types.Mixed],
+    quotes: [mongoose.Schema.Types.Mixed],
+    decisions: [mongoose.Schema.Types.Mixed],
+    cancellation: mongoose.Schema.Types.Mixed,
+    dispatchReference: String,
+    deliveryProof: String,
+    alerts: [{
+      event: String, state: String, attempts: Number, providerId: String,
+      sentAt: Date, nextAttempt: Date, createdAt: Date,
+    }],
     requestCode: {
       type: String,
       required: true,
@@ -207,9 +208,12 @@ const medicineRequestSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 medicineRequestSchema.index({ customerId: 1, createdAt: -1 });
 
+medicineRequestSchema.index({customerId:1,idempotencyKey:1},{unique:true,partialFilterExpression:{idempotencyKey:{$type:"string"}}});
+medicineRequestSchema.index({status:1,createdAt:-1});
+medicineRequestSchema.index({"alerts.nextAttempt":1});
 export default mongoose.model("MedicineRequest", medicineRequestSchema);

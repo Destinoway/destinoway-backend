@@ -1,17 +1,17 @@
-import { randomInt } from "node:crypto";
+import { randomInt,createHash } from "node:crypto";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import mongoose from "mongoose";
 import ApiError from "../../../utils/response/ApiError.js";
-import { queryBuilder } from "../../../utils/queryBuilder.js";
+import { fail } from "../errors.js";
+import { audit } from "./audit.js";
+import { allowed,applyAction } from "./workflow.js";
 import { s3 } from "../../../config/s3.config.js";
 import MedicineProduct from "../productAdd/medicineProduct.model.js";
 import { calculateFinalPrice } from "../productAdd/medicineProduct.rules.js";
 import PrescriptionUpload from "../prescriptionUpload/prescriptionUpload.model.js";
-import { sendMedicineRequestEmail } from "./medicineRequest.email.js";
-import MedicineRequest, {
-  MEDICINE_REQUEST_UPDATE_STATUSES,
-} from "./medicineRequest.model.js";
+import { alertFor } from "./medicineRequest.email.js";
+import MedicineRequest from "./medicineRequest.model.js";
 
 const createMedicineRequestWithCode = async (requestData) => {
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -34,7 +34,7 @@ const createMedicineRequestWithCode = async (requestData) => {
   throw new ApiError(500, "Medicine request could not be created");
 };
 
-export const createMedicineRequestService = async (payload, customer) => {
+const createNew = async (payload, customer,hash) => {
   const requestedProducts = payload.products || [];
   const productIds = requestedProducts.map(({ productId }) => productId);
 
@@ -45,7 +45,7 @@ export const createMedicineRequestService = async (payload, customer) => {
   const activeProducts = productIds.length
     ? await MedicineProduct.find({
         _id: { $in: productIds },
-        activeStatus: true,
+        activeStatus: true, availability:{$ne:"out_of_stock"},
       }).select("name packSize mrp discountPercent imageUrl")
     : [];
   const productsById = new Map(
@@ -55,7 +55,7 @@ export const createMedicineRequestService = async (payload, customer) => {
   const products = requestedProducts.map(({ productId, quantity }) => {
     const product = productsById.get(productId);
     if (!product) {
-      throw new ApiError(404, `Active medicine product not found: ${productId}`);
+      fail(409,"STOCK_CHANGED","A selected medicine is unavailable. Review your selection and try again.");
     }
 
     return {
@@ -100,8 +100,9 @@ export const createMedicineRequestService = async (payload, customer) => {
 
   const medicineRequest = await createMedicineRequestWithCode({
     customerId: customer._id,
-    requestSource,
-    products,
+    requestSource,products,
+    alerts:[alertFor("submitted")],idempotencyKey:payload.idempotencyKey,payloadHash:hash,
+    alternatePhone:payload.alternatePhone,consentAt:new Date(),
     prescriptionUploadRequestId: payload.requestId || null,
     prescriptionUploadIds: prescriptionUploads.map((upload) => upload._id),
     customerName: payload.customerName,
@@ -112,7 +113,7 @@ export const createMedicineRequestService = async (payload, customer) => {
     customerNote: payload.customerNote || "",
     statusHistory: [
       {
-        status: "pending",
+        action:"submit",status: "pending",
         remarks: "Request submitted",
         actorId: customer._id,
         actorRole: "customer",
@@ -120,155 +121,83 @@ export const createMedicineRequestService = async (payload, customer) => {
     ],
   });
 
-  const notificationUpdate = {
-    emailNotificationStatus: "sent",
-    emailNotificationError: "",
-    emailNotifiedAt: new Date(),
-  };
-  try {
-    await sendMedicineRequestEmail(medicineRequest, prescriptionUploads);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("MEDICINE REQUEST EMAIL: send failed", {
-      requestId: medicineRequest.requestCode,
-      message,
-    });
-    notificationUpdate.emailNotificationStatus = "failed";
-    notificationUpdate.emailNotificationError = message.slice(0, 500);
-    notificationUpdate.emailNotifiedAt = null;
-  }
-  await MedicineRequest.updateOne(
-    { _id: medicineRequest._id },
-    { $set: notificationUpdate },
-  );
-
-  return {
-    requestId: medicineRequest.requestCode,
-    status: medicineRequest.status,
-    requestSource: medicineRequest.requestSource,
-    products: medicineRequest.products,
-    prescriptionUploadRequestId: medicineRequest.prescriptionUploadRequestId,
-    createdAt: medicineRequest.createdAt,
-  };
+  return receipt(medicineRequest);
 };
 
-export const getMedicineRequestsService = async (query) =>
-  queryBuilder({
-    model: MedicineRequest,
-    query,
-    searchFields: ["requestCode", "customerName", "mobile"],
-    filterFields: ["status", "requestSource"],
-    sortFields: ["requestCode", "status", "createdAt", "updatedAt"],
-    defaultSort: { createdAt: -1 },
-  });
+function receipt(order){
+ return {requestId:order.requestCode,status:order.status};
+}
+function replay(order,hash){
+ if(order.payloadHash!==hash)fail(409,"DUPLICATE_KEY","This submission was already used. Check My Orders before making a new request.");
+ return receipt(order);
+}
+export async function createMedicineRequestService(payload,customer){
+ const key={customerId:customer._id,idempotencyKey:payload.idempotencyKey};
+ const hash=createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+ const previous=await MedicineRequest.findOne(key);
+ if(previous)return replay(previous,hash);
+ try{return await createNew(payload,customer,hash);}
+ catch(error){
+   if(error.code!==11000)throw error;
+   const existing=await MedicineRequest.findOne(key);
+   if(!existing)throw error;
+   return replay(existing,hash);
+ }
+}
 
-const findMedicineRequest = async (identifier) => {
-  if (typeof identifier === "string" && /^\d{12}$/.test(identifier)) {
-    return MedicineRequest.findOne({ requestCode: identifier });
-  }
+export function scope(actor){
+ if(actor.type==="customer")return {customerId:actor._id};
+ return {};
+}
+export async function findOrder(req){
+ const identifier=req.params.requestId;
+ const field=mongoose.isObjectIdOrHexString(identifier)?"_id":"requestCode";
+ const order=await MedicineRequest.findOne({...scope(req.user),[field]:identifier});
+ if(!order){
+  await audit(req,"request_unavailable",identifier.slice(0,50));
+  fail(404,"NOT_FOUND","We could not find this request in your account.");
+ }
+ return order;
+}
 
-  const filter = mongoose.Types.ObjectId.isValid(identifier)
-    ? { _id: identifier }
-    : { requestCode: identifier };
-  return MedicineRequest.findOne(filter);
-};
-
-export const getMedicineRequestByIdService = async (identifier) => {
-  const request = await findMedicineRequest(identifier);
-  if (!request) {
-    throw new ApiError(404, "Medicine request not found");
-  }
-
-  const requestData = request.toObject();
-  const requestProducts = requestData.products || [];
-  const prescriptionUploadIds = requestData.prescriptionUploadIds || [];
-  const productIds = requestProducts
-    .map((item) => item.productId)
-    .filter(Boolean);
-
-  const [products, uploads] = await Promise.all([
-    productIds.length
-      ? MedicineProduct.find({ _id: { $in: productIds } })
-          .select("imageUrl")
-          .lean()
-      : [],
-    prescriptionUploadIds.length
-      ? PrescriptionUpload.find({
-          _id: { $in: prescriptionUploadIds },
-          customerId: requestData.customerId,
-        })
-          .select("s3Key contentType sizeBytes")
-          .lean()
-      : [],
-  ]);
-
-  const productImages = new Map(
-    products.map((product) => [product._id.toString(), product.imageUrl || ""]),
-  );
-  const prescriptionImages = await Promise.all(
-    uploads.map(async (upload) => ({
-      id: upload._id,
-      contentType: upload.contentType,
-      sizeBytes: upload.sizeBytes,
-      url: await getSignedUrl(
-        s3,
-        new GetObjectCommand({
-          Bucket: process.env.AWS_S3_BUCKET,
-          Key: upload.s3Key,
-          ResponseContentType: upload.contentType,
-          ResponseContentDisposition: "inline",
-          ResponseCacheControl: "private, no-store",
-        }),
-        { expiresIn: 300 },
-      ),
-      urlExpiresInSeconds: 300,
-    })),
-  );
-
-  return {
-    ...requestData,
-    products: requestProducts.map((item) => ({
-      ...item,
-      productImageUrl:
-        item.productSnapshot?.imageUrl ||
-        productImages.get(item.productId.toString()) ||
-        null,
-    })),
-    prescriptionImages,
-  };
-};
-
-export const updateMedicineRequestStatusService = async (
-  identifier,
-  { status, remarks = "" },
-  actor,
-) => {
-  if (!MEDICINE_REQUEST_UPDATE_STATUSES.includes(status)) {
-    throw new ApiError(400, "Invalid medicine request status");
-  }
-  if (status === "cancelled" && (!remarks || remarks.trim().length < 5)) {
-    throw new ApiError(
-      400,
-      "Please provide a valid reason for cancellation (at least 5 characters).",
-    );
-  }
-
-  const request = await findMedicineRequest(identifier);
-  if (!request) {
-    throw new ApiError(404, "Medicine request not found");
-  }
-
-  if (request.status !== status) {
-    request.status = status;
-    request.updatedBy = actor.id;
-    request.statusHistory.push({
-      status,
-      remarks,
-      actorId: actor.id,
-      actorRole: actor.type,
-    });
-    await request.save();
-  }
-
-  return request;
-};
+export function view(order,actor,detail=false){
+ const {requestCode,status,createdAt,updatedAt,requestSource,products,deliveryAddress,customerName,email,mobile,mobileCountryCode,alternatePhone,customerNote,dispatchReference}=order;
+ const actions=actor.type==="staff"&&!actor.permissions.medicineRequests.update?[]:allowed(order,actor.type);
+ const common={requestCode,status,createdAt,updatedAt,requestSource,products,revision:order.__v||0,actions};
+ if(actor.type==="customer"){
+   const current=order.quotes?.at(-1);
+   const quote=current?.sharedAt?current:null;
+   return {...common,deliveryAddress,dispatchReference,quote:quote&&{
+      version:quote.version,sharedAt:quote.sharedAt,lines:quote.lines,total:quote.total,delivery:quote.delivery,tax:quote.tax,unavailable:quote.unavailable
+   },reason:order.cancellation?.reason,photos:order.prescriptionUploadIds.length,
+   timeline:order.statusHistory.filter(e=>e.previousStatus!==e.status).map(({status,createdAt})=>({status,createdAt}))};
+ }
+ const {prescriptionUploadIds,cancellation,contacts,alerts}=order;
+ const summary={...common,customerName,email,mobile,mobileCountryCode,alternatePhone,prescriptionUploadIds,cancellation,
+ deliveryAddress:detail?deliveryAddress:{city:deliveryAddress.city,state:deliveryAddress.state,pinCode:deliveryAddress.pinCode},nextFollowUp:contacts?.at(-1)?.nextFollowUp,
+ notification:alerts?.at(-1)?.state};
+ if(!detail)return summary;
+ const {reviews,quotes,decisions,statusHistory,deliveryProof,consentAt}=order;
+ return {...summary,customerNote,dispatchReference,deliveryProof,consentAt,reviews,quotes,decisions,statusHistory,contacts,alerts};
+}
+export async function images(req,order){
+ await audit(req,"images_opened");
+ const uploads=await PrescriptionUpload.find({_id:{$in:order.prescriptionUploadIds},customerId:order.customerId}).lean();
+ return Promise.all(uploads.map(async upload=>({
+   id:upload._id,contentType:upload.contentType,sizeBytes:upload.sizeBytes,createdAt:upload.createdAt,
+   url:await getSignedUrl(s3,new GetObjectCommand({Bucket:process.env.AWS_S3_BUCKET,Key:upload.s3Key,ResponseContentDisposition:"inline",ResponseCacheControl:"private, no-store"}),{expiresIn:300}),
+ })));
+}
+export async function transition(req){
+ const order=await findOrder(req);
+ const actor={id:req.user.id,type:req.user.type};
+ const previous=order.status;
+ try{applyAction(order,req.body,actor);}
+ catch(error){
+  if(error.statusCode===403||req.body?.action==="cancel")await audit(req,"denied_"+req.body.action);
+  throw error;
+ }
+ if(previous!==order.status)order.alerts.push(alertFor(order.status));
+ await order.save();
+ return view(order,req.user);
+}
