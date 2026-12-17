@@ -19,6 +19,12 @@ export function upsertDeviceRegistration(userId, target, targetType) {
   );
 }
 
+// Without these, phones can deliver the message late and without a sound.
+const NATIVE_OPTIONS = {
+  android: { priority: "high", notification: { sound: "default" } },
+  apns: { payload: { aps: { sound: "default" } } },
+};
+
 function getMessagingTarget(device) {
   return device.targetType === "token" ? { token: device.fid } : { fid: device.fid };
 }
@@ -141,6 +147,7 @@ export async function sendToCustomer(userId, { title, body, data }) {
         ...getMessagingTarget(device),
         notification: { title, body },
         data,
+        ...NATIVE_OPTIONS,
       });
       result.sent += 1;
     } catch (error) {
@@ -173,6 +180,7 @@ export async function sendToAllCustomers({ title, body, data }) {
           ...getMessagingTarget(device),
           notification: { title, body },
           data,
+          ...NATIVE_OPTIONS,
         })));
       } catch (error) {
         result.failed += devices.length;

@@ -75,7 +75,7 @@ export const searchHotelsController =
         res,
         error.message ||
           "Hotel search failed",
-        500,
+        error.statusCode || 500,
         null,
         getHotelErrorUserMessage(error, "search")
       );

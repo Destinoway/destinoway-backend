@@ -29,7 +29,7 @@ const parsePrescriptionFiles = (req, res, next) => {
   upload.array("files", maxFiles)(req, res, (error) => {
     if (error instanceof multer.MulterError) {
       if (error.code === "LIMIT_FILE_SIZE") {
-        return next(new ApiError(400, "Each prescription image must be 5 MB or smaller"));
+        return next(new ApiError(413, "Each prescription image must be 5 MB or smaller"));
       }
 
       if (error.code === "LIMIT_FILE_COUNT") {

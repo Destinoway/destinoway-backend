@@ -7,16 +7,19 @@ import { newsletterSubscriptionTemplate } from "../mail/templates/newsletterSubs
 // SUBSCRIBE API
 export const subscribeNewsletter = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = typeof req.body.email === "string" ? req.body.email.trim() : "";
 
     if (!email) {
       return sendError(res, "Email is required", 400);
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return sendError(res, "Please enter a valid email address", 400);
     }
 
     const existingEmail = await Newsletter.findOne({ email });
 
     if (existingEmail) {
-      return sendError(res, "Email already subscribed", 400);
+      return sendError(res, "Email already subscribed", 409);
     }
 
     const subscriber = await Newsletter.create({

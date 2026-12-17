@@ -1,0 +1,4813 @@
+{
+  "info": {
+    "name": "DestinoWay Customer App API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Every API the customer website and native app use.\n\nSelect the DestinoWay environment, fill in `mobile` or `email`, then run Send OTP and Verify OTP. Tokens are saved for the other requests.\n\nErrors: show `userMessage`, decide in code with the HTTP status and `code`, and report `requestId` to the backend team. Rules for the app: docs/native-app-api.md."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Travel dates stay in the future unless you set your own.",
+          "const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);",
+          "for (const [key, n] of [[\"checkIn\", 30], [\"checkOut\", 31], [\"journeyDate\", 7]]) {",
+          "  if (!pm.collectionVariables.get(key)) pm.collectionVariables.set(key, day(n));",
+          "}",
+          "pm.request.headers.upsert({ key: \"currency\", value: \"INR\" });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+          "if (pm.response.code >= 400) {",
+          "  pm.test(\"Error has the standard shape\", () => {",
+          "    const body = pm.response.json();",
+          "    pm.expect(body.success).to.equal(false);",
+          "    pm.expect(body.code).to.be.a(\"string\");",
+          "    pm.expect(body.userMessage).to.be.a(\"string\").and.not.empty;",
+          "    pm.expect(body.error.statusCode).to.equal(pm.response.code);",
+          "  });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Sign in and session",
+      "description": "Sign-in requests save the access and refresh token to the environment.",
+      "item": [
+        {
+          "name": "Send mobile OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/otp/send",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "otp",
+                "send"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\n**Changes real data.** Sends an SMS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 INVALID_REQUEST",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/otp/send",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "otp",
+                    "send"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\n**Changes real data.** Sends an SMS.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_REQUEST",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid mobile number\",\n  \"userMessage\": \"Please enter a valid mobile number.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "429 TOO_MANY_REQUESTS",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/otp/send",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "otp",
+                    "send"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\n**Changes real data.** Sends an SMS.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 429,
+              "status": "TOO_MANY_REQUESTS",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"TOO_MANY_REQUESTS\",\n  \"message\": \"Could not send OTP through Twilio\",\n  \"userMessage\": \"Too many attempts. Please wait a few minutes and try again.\",\n  \"error\": {\n    \"statusCode\": 429\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "503 SERVICE_UNAVAILABLE",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/otp/send",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "otp",
+                    "send"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\n**Changes real data.** Sends an SMS.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 503,
+              "status": "SERVICE_UNAVAILABLE",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"SERVICE_UNAVAILABLE\",\n  \"message\": \"We couldn't send the code right now. Please try again in a few minutes.\",\n  \"userMessage\": \"We couldn't send the code right now. Please try again in a few minutes.\",\n  \"error\": {\n    \"statusCode\": 503\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Verify mobile OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/otp/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "otp",
+                "verify"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nCreates the account if the mobile number is new.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  const tokens = body.data;",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "  save(\"sessionId\", body.data?.sessionId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_OTP",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/otp/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\nCreates the account if the mobile number is new.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"otp\": \"{{otp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_OTP",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_OTP\",\n  \"message\": \"Invalid OTP\",\n  \"userMessage\": \"This code is not correct or has expired. Please check it or request a new one.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "403 GLOBAL_ACCOUNT_INACTIVE",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/otp/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\nCreates the account if the mobile number is new.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"otp\": \"{{otp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 403,
+              "status": "GLOBAL_ACCOUNT_INACTIVE",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"GLOBAL_ACCOUNT_INACTIVE\",\n  \"message\": \"Account is deactivated\",\n  \"userMessage\": \"Your account is deactivated. Please contact support.\",\n  \"error\": {\n    \"statusCode\": 403\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Send email OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/email/send",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "email",
+                "send"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\n**Changes real data.** Sends an email. The code is valid for 5 minutes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 INVALID_REQUEST",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/email/send",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "email",
+                    "send"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\n**Changes real data.** Sends an email. The code is valid for 5 minutes.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_REQUEST",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Please enter a valid email address\",\n  \"userMessage\": \"Please enter a valid email address\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Verify email OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/email/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "email",
+                "verify"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nFive wrong codes lock the email for 15 minutes (429).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  const tokens = body.data;",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "  save(\"sessionId\", body.data?.sessionId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_OTP",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/email/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "email",
+                    "verify"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\nFive wrong codes lock the email for 15 minutes (429).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"otp\": \"{{otp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_OTP",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_OTP\",\n  \"message\": \"Invalid OTP\",\n  \"userMessage\": \"This code is not correct or has expired. Please check it or request a new one.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "429 TOO_MANY_REQUESTS",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/email/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "email",
+                    "verify"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\nFive wrong codes lock the email for 15 minutes (429).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"otp\": \"{{otp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 429,
+              "status": "TOO_MANY_REQUESTS",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"TOO_MANY_REQUESTS\",\n  \"message\": \"Too many wrong OTP attempts. Please try again after 15 minutes.\",\n  \"userMessage\": \"Too many wrong OTP attempts. Please try again after 15 minutes.\",\n  \"error\": {\n    \"statusCode\": 429\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Google sign-in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/google",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "google"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nSend the ID token from the native Google SDK. The client ID it was issued for must be listed in the backend's GOOGLE_CLIENT_ID (comma separated).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"{{googleIdToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  const tokens = body.data;",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "  save(\"sessionId\", body.data?.sessionId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 INVALID_GOOGLE_TOKEN",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/google",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "google"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\nSend the ID token from the native Google SDK. The client ID it was issued for must be listed in the backend's GOOGLE_CLIENT_ID (comma separated).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idToken\": \"{{googleIdToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 401,
+              "status": "INVALID_GOOGLE_TOKEN",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_GOOGLE_TOKEN\",\n  \"message\": \"Invalid or expired Google token\",\n  \"userMessage\": \"We couldn't sign you in with Google. Please try again.\",\n  \"error\": {\n    \"statusCode\": 401\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nReturns `accessToken` and `refreshToken` at the top level, not inside `data`. The old refresh token stops working. Reusing it signs the session out, so run only one refresh at a time and store the new pair before continuing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  const tokens = body;",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 INVALID_REFRESH_TOKEN",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\nReturns `accessToken` and `refreshToken` at the top level, not inside `data`. The old refresh token stops working. Reusing it signs the session out, so run only one refresh at a time and store the new pair before continuing.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 401,
+              "status": "INVALID_REFRESH_TOKEN",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REFRESH_TOKEN\",\n  \"message\": \"Invalid refresh token\",\n  \"userMessage\": \"Your session has expired. Please sign in again.\",\n  \"error\": {\n    \"statusCode\": 401\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "409 REFRESH_IN_PROGRESS",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\nReturns `accessToken` and `refreshToken` at the top level, not inside `data`. The old refresh token stops working. Reusing it signs the session out, so run only one refresh at a time and store the new pair before continuing.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 409,
+              "status": "REFRESH_IN_PROGRESS",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"REFRESH_IN_PROGRESS\",\n  \"message\": \"Refresh already processed; use the latest session token\",\n  \"userMessage\": \"Your session was just updated. Please try again.\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "sessions"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": [
+            {
+              "name": "401 INVALID_ACCESS_TOKEN",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/auth/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "auth",
+                    "sessions"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token)."
+              },
+              "code": 401,
+              "status": "INVALID_ACCESS_TOKEN",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_ACCESS_TOKEN\",\n  \"message\": \"Invalid or expired token\",\n  \"userMessage\": \"Your session has expired. Please sign in again.\",\n  \"error\": {\n    \"statusCode\": 401\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Sign out another session",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "sessions",
+                "{{sessionId}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Signs that device out."
+          },
+          "response": []
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nRemove the push device first (Notifications > Remove device).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign out everywhere",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customer/auth/logout-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "auth",
+                "logout-all"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Signs out all devices."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 Profile",
+      "description": "",
+      "item": [
+        {
+          "name": "Get profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customer/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "profile"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": [
+            {
+              "name": "401 INVALID_ACCESS_TOKEN",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token)."
+              },
+              "code": 401,
+              "status": "INVALID_ACCESS_TOKEN",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_ACCESS_TOKEN\",\n  \"message\": \"Invalid or expired token\",\n  \"userMessage\": \"Your session has expired. Please sign in again.\",\n  \"error\": {\n    \"statusCode\": 401\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "404 GLOBAL_USER_NOT_FOUND",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token)."
+              },
+              "code": 404,
+              "status": "GLOBAL_USER_NOT_FOUND",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"GLOBAL_USER_NOT_FOUND\",\n  \"message\": \"User not found\",\n  \"userMessage\": \"We couldn't find your account. Please sign in again.\",\n  \"error\": {\n    \"statusCode\": 404\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "profile"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nSend only the changed fields. Email and mobile change only through the two verify requests. `gender`: Male, Female, Other. `maritalStatus`: Single, Married.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Customer\",\n  \"gender\": \"Other\",\n  \"city\": \"Jaipur\",\n  \"state\": \"Rajasthan\",\n  \"nationality\": \"Indian\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 VALIDATION_ERROR",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nSend only the changed fields. Email and mobile change only through the two verify requests. `gender`: Male, Female, Other. `maritalStatus`: Single, Married.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Test Customer\",\n  \"gender\": \"Other\",\n  \"city\": \"Jaipur\",\n  \"state\": \"Rajasthan\",\n  \"nationality\": \"Indian\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "VALIDATION_ERROR",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"VALIDATION_ERROR\",\n  \"message\": \"Validation failed\",\n  \"userMessage\": \"Some details are missing or not valid. Please check them and try again.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Link or change email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/profile/email/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "profile",
+                "email",
+                "verify"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nFirst call Send email OTP with the new email.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 INVALID_OTP",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile/email/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile",
+                    "email",
+                    "verify"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nFirst call Send email OTP with the new email.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"otp\": \"{{otp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_OTP",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_OTP\",\n  \"message\": \"Invalid OTP\",\n  \"userMessage\": \"This code is not correct or has expired. Please check it or request a new one.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "409 CONFLICT",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile/email/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile",
+                    "email",
+                    "verify"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nFirst call Send email OTP with the new email.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"otp\": \"{{otp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 409,
+              "status": "CONFLICT",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"CONFLICT\",\n  \"message\": \"Email already used by another account\",\n  \"userMessage\": \"Email already used by another account\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Link or change mobile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/profile/mobile/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "profile",
+                "mobile",
+                "verify"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nFirst call Send mobile OTP with the new number.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 INVALID_OTP",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile/mobile/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile",
+                    "mobile",
+                    "verify"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nFirst call Send mobile OTP with the new number.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"otp\": \"{{otp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_OTP",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_OTP\",\n  \"message\": \"Invalid OTP\",\n  \"userMessage\": \"This code is not correct or has expired. Please check it or request a new one.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "409 CONFLICT",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile/mobile/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile",
+                    "mobile",
+                    "verify"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nFirst call Send mobile OTP with the new number.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"otp\": \"{{otp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 409,
+              "status": "CONFLICT",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"CONFLICT\",\n  \"message\": \"Mobile already used by another account\",\n  \"userMessage\": \"Mobile already used by another account\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get documents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customer/profile/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "profile",
+                "documents"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update documents",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/profile/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "profile",
+                "documents"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nAn empty string clears a field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"passportNumber\": \"\",\n  \"passportExpiryDate\": null,\n  \"passportIssuingCountry\": \"\",\n  \"panCardNumber\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 Notifications and push",
+      "description": "Register the device after sign-in and whenever Firebase gives a new token. Open the right screen from `data.type` in the push: `medicine_request` (requestCode, status), `hotel_booking_confirmed`, `hotel_booking_cancelled`, `bus_booking_confirmed`, `bus_cancellation_requested` (all with bookingRefNo) and `admin_notification`.",
+      "item": [
+        {
+          "name": "Register device",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "devices"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nSend either `fcmToken` or `fid`, not both.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fcmToken\": \"{{fcmToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"deviceId\", body.data?.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 INVALID_ACCESS_TOKEN",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/devices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "devices"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nSend either `fcmToken` or `fid`, not both.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fcmToken\": \"{{fcmToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 401,
+              "status": "INVALID_ACCESS_TOKEN",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_ACCESS_TOKEN\",\n  \"message\": \"Invalid or expired token\",\n  \"userMessage\": \"Your session has expired. Please sign in again.\",\n  \"error\": {\n    \"statusCode\": 401\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "400 INVALID_REQUEST",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/devices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "devices"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nSend either `fcmToken` or `fid`, not both.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fcmToken\": \"{{fcmToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_REQUEST",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"A valid FCM registration token is required\",\n  \"userMessage\": \"Some details are missing or not valid. Please check them and try again.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Remove device",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/devices/{{deviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "devices",
+                "{{deviceId}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nCall before signing out, otherwise the next person on the phone keeps getting this customer's pushes."
+          },
+          "response": []
+        },
+        {
+          "name": "List notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{notificationCursor}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nFor the next page send `data.nextCursor` as `cursor`. Null means the end."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"notificationId\", body.data?.items?.[0]?.id);",
+                  "  save(\"notificationCursor\", body.data?.nextCursor);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Unread count",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/unread-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "unread-count"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark one as read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark all as read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "read-all"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 Home and content",
+      "description": "",
+      "item": [
+        {
+          "name": "Home content",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/homecontent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "homecontent"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Theme",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/theme",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "theme"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Master data",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/masterData/?type=BLOGS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "masterData",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "BLOGS"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Blogs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cms/blogs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cms",
+                "blogs"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Blog details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cms/blogs?slug={{blogSlug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cms",
+                "blogs"
+              ],
+              "query": [
+                {
+                  "key": "slug",
+                  "value": "{{blogSlug}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": [
+            {
+              "name": "404 NOT_FOUND",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/cms/blogs?slug={{blogSlug}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "cms",
+                    "blogs"
+                  ],
+                  "query": [
+                    {
+                      "key": "slug",
+                      "value": "{{blogSlug}}"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public."
+              },
+              "code": 404,
+              "status": "NOT_FOUND",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"NOT_FOUND\",\n  \"message\": \"Blog not found\",\n  \"userMessage\": \"Blog not found\",\n  \"error\": {\n    \"statusCode\": 404\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "CMS pages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cms/public/pages?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cms",
+                "public",
+                "pages"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "CMS page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cms/page/{{pageSlug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cms",
+                "page",
+                "{{pageSlug}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": [
+            {
+              "name": "404 NOT_FOUND",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/cms/page/{{pageSlug}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "cms",
+                    "page",
+                    "{{pageSlug}}"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public."
+              },
+              "code": 404,
+              "status": "NOT_FOUND",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"NOT_FOUND\",\n  \"message\": \"Page not found\",\n  \"userMessage\": \"Page not found\",\n  \"error\": {\n    \"statusCode\": 404\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Support contacts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/getSingleSupport/contact_us",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getSingleSupport",
+                "contact_us"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nAlso: `grievance_redressal`."
+          },
+          "response": []
+        },
+        {
+          "name": "All support contacts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/getAllSupport",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getAllSupport"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Currencies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/currency/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "currency",
+                "list"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Countries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/countries?search=india",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "countries"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "india"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "States",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/states/IN?search=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "states",
+                "IN"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Cities",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cities?countryCode=IN&state=Rajasthan&search=jai",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cities"
+              ],
+              "query": [
+                {
+                  "key": "countryCode",
+                  "value": "IN"
+                },
+                {
+                  "key": "state",
+                  "value": "Rajasthan"
+                },
+                {
+                  "key": "search",
+                  "value": "jai"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Offers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/couponCode/get-all-giftCard?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "couponCode",
+                "get-all-giftCard"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "module",
+                  "value": "bus",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscribe to newsletter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/newsletter/subscribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "newsletter",
+                "subscribe"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\n**Changes real data.** ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "409 CONFLICT",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/newsletter/subscribe",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "newsletter",
+                    "subscribe"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\n**Changes real data.** ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 409,
+              "status": "CONFLICT",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"CONFLICT\",\n  \"message\": \"Email already subscribed\",\n  \"userMessage\": \"Email already subscribed\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Hotels",
+      "description": "Run in order. Each request saves the IDs the next one needs.",
+      "item": [
+        {
+          "name": "Popular destinations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotel/popular-destinations?offset=0&limit=8",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotel",
+                "popular-destinations"
+              ],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "8"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Search destinations",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/destination/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "destination",
+                "search"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"searchInput\": \"Jaipur\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"locationId\", body.data?.[0]?.id);",
+                  "  save(\"latitude\", body.data?.[0]?.latitude);",
+                  "  save(\"longitude\", body.data?.[0]?.longitude);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "500 SERVER_ERROR",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/destination/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "destination",
+                    "search"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"searchInput\": \"Jaipur\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 500,
+              "status": "SERVER_ERROR",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"SERVER_ERROR\",\n  \"message\": \"We couldn't load destinations right now. Please try again.\",\n  \"userMessage\": \"We couldn't load destinations right now. Please try again.\",\n  \"error\": {\n    \"statusCode\": 500\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Start hotel search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hotelSearch/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotelSearch",
+                "search"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nLocation ID and coordinates come from the first result of Search destinations. Match `state` and `destinationCountryCode` to it. Keep the `X-Search-Session-Id` response header and send it with the next search. A supplier failure can arrive as HTTP 200 with `data.status` = `failed` and `data.userMessage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locationId\": \"{{locationId}}\",\n  \"geoCode\": {\n    \"lat\": \"{{latitude}}\",\n    \"long\": \"{{longitude}}\"\n  },\n  \"state\": \"Rajasthan\",\n  \"destinationCountryCode\": \"IN\",\n  \"checkIn\": \"{{checkIn}}\",\n  \"checkOut\": \"{{checkOut}}\",\n  \"rooms\": [\n    {\n      \"adults\": 2,\n      \"children\": 0,\n      \"childAges\": []\n    }\n  ],\n  \"currency\": \"INR\",\n  \"nationality\": \"IN\",\n  \"countryOfResidence\": \"IN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"searchId\", body.data?.searchId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_REQUEST",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/hotelSearch/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "hotelSearch",
+                    "search"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.\n\nLocation ID and coordinates come from the first result of Search destinations. Match `state` and `destinationCountryCode` to it. Keep the `X-Search-Session-Id` response header and send it with the next search. A supplier failure can arrive as HTTP 200 with `data.status` = `failed` and `data.userMessage`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"locationId\": \"{{locationId}}\",\n  \"geoCode\": {\n    \"lat\": \"{{latitude}}\",\n    \"long\": \"{{longitude}}\"\n  },\n  \"state\": \"Rajasthan\",\n  \"destinationCountryCode\": \"IN\",\n  \"checkIn\": \"{{checkIn}}\",\n  \"checkOut\": \"{{checkOut}}\",\n  \"rooms\": [\n    {\n      \"adults\": 2,\n      \"children\": 0,\n      \"childAges\": []\n    }\n  ],\n  \"currency\": \"INR\",\n  \"nationality\": \"IN\",\n  \"countryOfResidence\": \"IN\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_REQUEST",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Hotel dates must use YYYY-MM-DD, MM/DD/YYYY, or MM-DD-YYYY format\",\n  \"userMessage\": \"Please choose a valid date.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Hotel results",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelSearch/search/{{searchId}}?page=1&limit=20&sortBy=price&sortOrder=asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotelSearch",
+                "search",
+                "{{searchId}}"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "price"
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc"
+                },
+                {
+                  "key": "starRatings",
+                  "value": "4,5",
+                  "disabled": true
+                },
+                {
+                  "key": "minPrice",
+                  "value": "3000",
+                  "disabled": true
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "6000",
+                  "disabled": true
+                },
+                {
+                  "key": "priceBasis",
+                  "value": "night",
+                  "disabled": true
+                },
+                {
+                  "key": "hotelName",
+                  "value": "Palace",
+                  "disabled": true
+                },
+                {
+                  "key": "availableOnly",
+                  "value": "true",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nRepeat while the search is still processing. `supplierHotelId` is the hotel ID for the next requests. All filters: docs/hotel-search-filters.md."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"hotelId\", body.data?.items?.[0]?.supplierHotelId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Hotel content",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelDetails/search/{{searchId}}/{{hotelId}}/content",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotelDetails",
+                "search",
+                "{{searchId}}",
+                "{{hotelId}}",
+                "content"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Hotel rooms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelDetails/search/{{searchId}}/{{hotelId}}/rooms?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotelDetails",
+                "search",
+                "{{searchId}}",
+                "{{hotelId}}",
+                "rooms"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nThe first room option is saved. To book another, copy its `recommendationId` into the variable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"recommendationId\", body.data?.rooms?.recommendations?.[0]?.recommendationId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Check room price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hotelDetails/search/{{searchId}}/{{hotelId}}/price-check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotelDetails",
+                "search",
+                "{{searchId}}",
+                "{{hotelId}}",
+                "price-check"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recommendationId\": \"{{recommendationId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"itineraryId\", body.data?.itineraryId ?? body.data?.pricing?.itineraryId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 INVALID_ACCESS_TOKEN",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/hotelDetails/search/{{searchId}}/{{hotelId}}/price-check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "hotelDetails",
+                    "search",
+                    "{{searchId}}",
+                    "{{hotelId}}",
+                    "price-check"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"recommendationId\": \"{{recommendationId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 401,
+              "status": "INVALID_ACCESS_TOKEN",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_ACCESS_TOKEN\",\n  \"message\": \"Invalid or expired token\",\n  \"userMessage\": \"Your session has expired. Please sign in again.\",\n  \"error\": {\n    \"statusCode\": 401\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Itinerary price",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelDetails/itinerary/{{itineraryId}}/pricing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotelDetails",
+                "itinerary",
+                "{{itineraryId}}",
+                "pricing"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Apply or remove coupon",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hoteltempBooking/itinerary/{{itineraryId}}/coupon",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hoteltempBooking",
+                "itinerary",
+                "{{itineraryId}}",
+                "coupon"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nSend null to remove the coupon.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"couponCode\": \"{{couponCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 INVALID_REQUEST",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/hoteltempBooking/itinerary/{{itineraryId}}/coupon",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "hoteltempBooking",
+                    "itinerary",
+                    "{{itineraryId}}",
+                    "coupon"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nSend null to remove the coupon.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"couponCode\": \"{{couponCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_REQUEST",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Coupon is invalid or not applicable\",\n  \"userMessage\": \"Coupon is invalid or not applicable\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hoteltempBooking/search/{{searchId}}/{{hotelId}}/itinerary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hoteltempBooking",
+                "search",
+                "{{searchId}}",
+                "{{hotelId}}",
+                "itinerary"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Payment stays pending. `rooms` must match the searched rooms. If the room option has `isPANRequired`, add `contactInfo.panNumber`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recommendationId\": \"{{recommendationId}}\",\n  \"itineraryId\": \"{{itineraryId}}\",\n  \"contactInfo\": {\n    \"title\": \"Mr\",\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"mobile\": \"{{mobile}}\",\n    \"mobileCountryCode\": \"+91\",\n    \"email\": \"{{email}}\",\n    \"address\": \"Test address\",\n    \"state\": \"Rajasthan\",\n    \"city\": \"Jaipur\",\n    \"pin\": \"302001\"\n  },\n  \"rooms\": [\n    {\n      \"adults\": [\n        {\n          \"title\": \"Mr\",\n          \"firstName\": \"Test\",\n          \"lastName\": \"Customer\"\n        },\n        {\n          \"title\": \"Mrs\",\n          \"firstName\": \"Test\",\n          \"lastName\": \"Guest\"\n        }\n      ],\n      \"children\": []\n    }\n  ],\n  \"specialServiceRequest\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"hotelBookingRef\", body.data?.bookingRefNo);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "409 CONFLICT",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/hoteltempBooking/search/{{searchId}}/{{hotelId}}/itinerary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "hoteltempBooking",
+                    "search",
+                    "{{searchId}}",
+                    "{{hotelId}}",
+                    "itinerary"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Payment stays pending. `rooms` must match the searched rooms. If the room option has `isPANRequired`, add `contactInfo.panNumber`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"recommendationId\": \"{{recommendationId}}\",\n  \"itineraryId\": \"{{itineraryId}}\",\n  \"contactInfo\": {\n    \"title\": \"Mr\",\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"mobile\": \"{{mobile}}\",\n    \"mobileCountryCode\": \"+91\",\n    \"email\": \"{{email}}\",\n    \"address\": \"Test address\",\n    \"state\": \"Rajasthan\",\n    \"city\": \"Jaipur\",\n    \"pin\": \"302001\"\n  },\n  \"rooms\": [\n    {\n      \"adults\": [\n        {\n          \"title\": \"Mr\",\n          \"firstName\": \"Test\",\n          \"lastName\": \"Customer\"\n        },\n        {\n          \"title\": \"Mrs\",\n          \"firstName\": \"Test\",\n          \"lastName\": \"Guest\"\n        }\n      ],\n      \"children\": []\n    }\n  ],\n  \"specialServiceRequest\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 409,
+              "status": "CONFLICT",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"CONFLICT\",\n  \"message\": \"Hotel price changed; please verify the price again before continuing\",\n  \"userMessage\": \"Hotel price changed; please verify the price again before continuing\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create payment order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hotel-payments/bookings/{{hotelBookingRef}}/order",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotel-payments",
+                "bookings",
+                "{{hotelBookingRef}}",
+                "order"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Open the Razorpay SDK with `data.paymentData`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gateway\": \"razorpay\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"hotelTransactionId\", body.data?.transactionId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Verify payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hotel-payments/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotel-payments",
+                "verify"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nSend the values returned by the Razorpay SDK. After any error check Payment status; never ask the customer to pay again.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactionId\": \"{{hotelTransactionId}}\",\n  \"gateway\": \"razorpay\",\n  \"orderId\": \"{{razorpayOrderId}}\",\n  \"paymentId\": \"{{razorpayPaymentId}}\",\n  \"signature\": \"{{razorpaySignature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 INVALID_REQUEST",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/hotel-payments/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "hotel-payments",
+                    "verify"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nSend the values returned by the Razorpay SDK. After any error check Payment status; never ask the customer to pay again.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"transactionId\": \"{{hotelTransactionId}}\",\n  \"gateway\": \"razorpay\",\n  \"orderId\": \"{{razorpayOrderId}}\",\n  \"paymentId\": \"{{razorpayPaymentId}}\",\n  \"signature\": \"{{razorpaySignature}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_REQUEST",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Payment order does not match this transaction\",\n  \"userMessage\": \"We couldn't confirm your payment yet. If money was deducted, please don't pay again. Check your booking status in a few minutes.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Payment status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotel-payments/bookings/{{hotelBookingRef}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hotel-payments",
+                "bookings",
+                "{{hotelBookingRef}}",
+                "status"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "My hotel bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/get-booking-details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "get-booking-details"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Hotel booking details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/get-booking-details/{{hotelBookingRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "get-booking-details",
+                "{{hotelBookingRef}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Download voucher (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/get-booking-details/{{hotelBookingRef}}/voucher",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "get-booking-details",
+                "{{hotelBookingRef}}",
+                "voucher"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": [
+            {
+              "name": "409 CONFLICT",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/get-booking-details/{{hotelBookingRef}}/voucher",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "get-booking-details",
+                    "{{hotelBookingRef}}",
+                    "voucher"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token)."
+              },
+              "code": 409,
+              "status": "CONFLICT",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"CONFLICT\",\n  \"message\": \"Hotel booking is not confirmed yet\",\n  \"userMessage\": \"Hotel booking is not confirmed yet\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Download invoice (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/get-booking-details/{{hotelBookingRef}}/invoice",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "get-booking-details",
+                "{{hotelBookingRef}}",
+                "invoice"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel hotel booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cancel-booking/{{hotelBookingRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cancel-booking",
+                "{{hotelBookingRef}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Cancels a real booking.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmCancellation\": true,\n  \"remarks\": \"Change of plans\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 Wishlist",
+      "description": "",
+      "item": [
+        {
+          "name": "Add or remove hotel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wishlist/toggle",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wishlist",
+                "toggle"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nThe hotel must come from a recent search.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hotelId\": \"{{hotelId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Wishlist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wishlist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wishlist"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Saved hotel IDs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wishlist/hotel-ids",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wishlist",
+                "hotel-ids"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Wishlist for a city",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wishlist/city/{{cityId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wishlist",
+                "city",
+                "{{cityId}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Is hotel saved",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wishlist/check/{{hotelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wishlist",
+                "check",
+                "{{hotelId}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 Buses",
+      "description": "Run in order. `bookingId` is the booking reference returned by Create booking.",
+      "item": [
+        {
+          "name": "Popular routes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/popular-routes?onward={{journeyDate}}&offset=0&limit=8",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "popular-routes"
+              ],
+              "query": [
+                {
+                  "key": "onward",
+                  "value": "{{journeyDate}}"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "8"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Search cities",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/stations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "stations"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\n`type`: from, to or popular.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"term\": \"Jaipur\",\n  \"type\": \"from\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Start bus search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "search"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"Jaipur\",\n  \"to\": \"Delhi\",\n  \"onward\": \"{{journeyDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"tui\", body.data?.tui);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_REQUEST",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/bus/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bus",
+                    "search"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"from\": \"Jaipur\",\n  \"to\": \"Delhi\",\n  \"onward\": \"{{journeyDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 400,
+              "status": "INVALID_REQUEST",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"onward must be a valid date in YYYY-MM-DD format\",\n  \"userMessage\": \"Please choose a valid date.\",\n  \"error\": {\n    \"statusCode\": 400\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "502 UPSTREAM_ERROR",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/bus/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bus",
+                    "search"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Public.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"from\": \"Jaipur\",\n  \"to\": \"Delhi\",\n  \"onward\": \"{{journeyDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 502,
+              "status": "UPSTREAM_ERROR",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"UPSTREAM_ERROR\",\n  \"message\": \"We couldn't load buses right now. Please search again in a few minutes.\",\n  \"userMessage\": \"We couldn't load buses right now. Please search again in a few minutes.\",\n  \"error\": {\n    \"statusCode\": 502\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Bus results",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/search/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "search",
+                "results"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nRepeat every second until `data.completed` is true. Optional `filters`: docs/bus-search-filters.md.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tui\": \"{{tui}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"tui\", body.data?.tui);",
+                  "  save(\"busServiceId\", body.data?.buses?.[0]?.busServiceId);",
+                  "  save(\"providerCode\", body.data?.buses?.[0]?.provider);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Amenities",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/amenities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "amenities"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tui\": \"{{tui}}\",\n  \"busServiceId\": \"{{busServiceId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancellation policy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/cancellation-policy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "cancellation-policy"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tui\": \"{{tui}}\",\n  \"busServiceId\": \"{{busServiceId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Seat layout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/seat-layout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "seat-layout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public.\n\nAdd `seatNames` to get the fare of the selected seats. `pickPoints[].buid` and `dropPoints[].duid` are needed for the booking.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tui\": \"{{tui}}\",\n  \"busServiceId\": \"{{busServiceId}}\",\n  \"journeyDate\": \"{{journeyDate}}\",\n  \"providerCode\": \"{{providerCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"buid\", body.data?.pickPoints?.[0]?.buid);",
+                  "  save(\"duid\", body.data?.dropPoints?.[0]?.duid);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/travel-itinerary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "travel-itinerary"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** One passenger per seat, age 12 or more. `title`: MR, MS, MRS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tui\": \"{{tui}}\",\n  \"busServiceId\": \"{{busServiceId}}\",\n  \"seatNames\": [\n    \"{{seatName}}\"\n  ],\n  \"buid\": \"{{buid}}\",\n  \"duid\": \"{{duid}}\",\n  \"passengers\": [\n    {\n      \"title\": \"MR\",\n      \"firstName\": \"Test\",\n      \"lastName\": \"Customer\",\n      \"age\": 30\n    }\n  ],\n  \"contact\": {\n    \"email\": \"{{email}}\",\n    \"phone\": \"{{mobile}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"busBookingId\", body.data?.bookingId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 INVALID_ACCESS_TOKEN",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/bus/travel-itinerary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bus",
+                    "travel-itinerary"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** One passenger per seat, age 12 or more. `title`: MR, MS, MRS.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tui\": \"{{tui}}\",\n  \"busServiceId\": \"{{busServiceId}}\",\n  \"seatNames\": [\n    \"{{seatName}}\"\n  ],\n  \"buid\": \"{{buid}}\",\n  \"duid\": \"{{duid}}\",\n  \"passengers\": [\n    {\n      \"title\": \"MR\",\n      \"firstName\": \"Test\",\n      \"lastName\": \"Customer\",\n      \"age\": 30\n    }\n  ],\n  \"contact\": {\n    \"email\": \"{{email}}\",\n    \"phone\": \"{{mobile}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 401,
+              "status": "INVALID_ACCESS_TOKEN",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_ACCESS_TOKEN\",\n  \"message\": \"Invalid or expired token\",\n  \"userMessage\": \"Your session has expired. Please sign in again.\",\n  \"error\": {\n    \"statusCode\": 401\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "409 CONFLICT",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/bus/travel-itinerary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bus",
+                    "travel-itinerary"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** One passenger per seat, age 12 or more. `title`: MR, MS, MRS.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tui\": \"{{tui}}\",\n  \"busServiceId\": \"{{busServiceId}}\",\n  \"seatNames\": [\n    \"{{seatName}}\"\n  ],\n  \"buid\": \"{{buid}}\",\n  \"duid\": \"{{duid}}\",\n  \"passengers\": [\n    {\n      \"title\": \"MR\",\n      \"firstName\": \"Test\",\n      \"lastName\": \"Customer\",\n      \"age\": 30\n    }\n  ],\n  \"contact\": {\n    \"email\": \"{{email}}\",\n    \"phone\": \"{{mobile}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 409,
+              "status": "CONFLICT",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"CONFLICT\",\n  \"message\": \"A selected seat is no longer available\",\n  \"userMessage\": \"A selected seat is no longer available\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Coupons for booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/payments/{{busBookingId}}/coupons",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "payments",
+                "{{busBookingId}}",
+                "coupons"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Apply or remove coupon",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/payments/{{busBookingId}}/coupon",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "payments",
+                "{{busBookingId}}",
+                "coupon"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nSend null to remove the coupon.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"couponCode\": \"{{couponCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create payment order",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/payments/{{busBookingId}}/order",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "payments",
+                "{{busBookingId}}",
+                "order"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Open the Razorpay SDK with `data.checkout`."
+          },
+          "response": []
+        },
+        {
+          "name": "Verify payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/payments/{{busBookingId}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "payments",
+                "{{busBookingId}}",
+                "verify"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nAfter any error check Payment status; never ask the customer to pay again.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{razorpayOrderId}}\",\n  \"paymentId\": \"{{razorpayPaymentId}}\",\n  \"signature\": \"{{razorpaySignature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Payment status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/payments/{{busBookingId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "payments",
+                "{{busBookingId}}",
+                "status"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Check ticket again",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/payments/{{busBookingId}}/reconcile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "payments",
+                "{{busBookingId}}",
+                "reconcile"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nUse when payment is captured but the ticket is still `pending_confirmation` or `unknown`."
+          },
+          "response": []
+        },
+        {
+          "name": "My bus bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/bookings?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Bus booking details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/bookings/{{busBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "bookings",
+                "{{busBookingId}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Download ticket (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/bookings/{{busBookingId}}/ticket",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "bookings",
+                "{{busBookingId}}",
+                "ticket"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": [
+            {
+              "name": "409 CONFLICT",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/bus/bookings/{{busBookingId}}/ticket",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "bus",
+                    "bookings",
+                    "{{busBookingId}}",
+                    "ticket"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token)."
+              },
+              "code": 409,
+              "status": "CONFLICT",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"CONFLICT\",\n  \"message\": \"Bus ticket is not confirmed yet\",\n  \"userMessage\": \"Bus ticket is not confirmed yet\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Download invoice (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bus/bookings/{{busBookingId}}/invoice",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "bookings",
+                "{{busBookingId}}",
+                "invoice"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel bus booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bus/payments/{{busBookingId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bus",
+                "payments",
+                "{{busBookingId}}",
+                "cancel"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Cancels a real ticket.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"remarks\": \"Change of plans\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 Medicines",
+      "description": "The quotation is prepared by the pharmacy team. The customer then accepts or declines it.",
+      "item": [
+        {
+          "name": "Products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/medicines/products?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicines",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": "paracetamol",
+                  "disabled": true
+                },
+                {
+                  "key": "availability",
+                  "value": "in_stock",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"productId\", body.data?.[0]?._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Product details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/medicines/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicines",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload prescription",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/medicines/prescriptions/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicines",
+                "prescriptions",
+                "uploads"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nJPEG or PNG, up to 5 files of 5 MB each. Use the returned `data.requestId` in Send request.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"prescriptionRequestId\", body.data?.requestId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 INVALID_ACCESS_TOKEN",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/medicines/prescriptions/uploads",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "medicines",
+                    "prescriptions",
+                    "uploads"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nJPEG or PNG, up to 5 files of 5 MB each. Use the returned `data.requestId` in Send request.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "files",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "code": 401,
+              "status": "INVALID_ACCESS_TOKEN",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_ACCESS_TOKEN\",\n  \"message\": \"Invalid or expired token\",\n  \"userMessage\": \"Your session has expired. Please sign in again.\",\n  \"error\": {\n    \"statusCode\": 401\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            },
+            {
+              "name": "413 REQUEST_FAILED",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/medicines/prescriptions/uploads",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "medicines",
+                    "prescriptions",
+                    "uploads"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\nJPEG or PNG, up to 5 files of 5 MB each. Use the returned `data.requestId` in Send request.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "files",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "code": 413,
+              "status": "REQUEST_FAILED",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"REQUEST_FAILED\",\n  \"message\": \"Each prescription image must be 5 MB or smaller\",\n  \"userMessage\": \"Each prescription image must be 5 MB or smaller\",\n  \"error\": {\n    \"statusCode\": 413\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Send request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/medicines/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicines",
+                "requests"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Needs `products`, a prescription `requestId`, or both. Make one `idempotencyKey` per order and reuse it when retrying, so an order is never created twice.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"{{$guid}}\",\n  \"consent\": true,\n  \"products\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"customerName\": \"Test Customer\",\n  \"email\": \"{{email}}\",\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"address\": {\n    \"flatHouse\": \"1\",\n    \"streetArea\": \"Test street\",\n    \"landmark\": \"\",\n    \"city\": \"Jaipur\",\n    \"state\": \"Rajasthan\",\n    \"pinCode\": \"302001\"\n  },\n  \"customerNote\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"medicineRequestId\", body.data?.requestId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 INVALID_INPUT",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/medicines/requests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "medicines",
+                    "requests"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Needs `products`, a prescription `requestId`, or both. Make one `idempotencyKey` per order and reuse it when retrying, so an order is never created twice.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idempotencyKey\": \"{{$guid}}\",\n  \"consent\": true,\n  \"products\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"customerName\": \"Test Customer\",\n  \"email\": \"{{email}}\",\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"address\": {\n    \"flatHouse\": \"1\",\n    \"streetArea\": \"Test street\",\n    \"landmark\": \"\",\n    \"city\": \"Jaipur\",\n    \"state\": \"Rajasthan\",\n    \"pinCode\": \"302001\"\n  },\n  \"customerNote\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 422,
+              "status": "INVALID_INPUT",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_INPUT\",\n  \"message\": \"Please enter customer name.\",\n  \"userMessage\": \"Please enter customer name.\",\n  \"error\": {\n    \"statusCode\": 422\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "My orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/medicines/requests?page=1&limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicines",
+                "requests"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                },
+                {
+                  "key": "status",
+                  "value": "awaiting_customer",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Order details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/medicines/requests/{{medicineRequestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicines",
+                "requests",
+                "{{medicineRequestId}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\nShow only the actions listed in `data.actions`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  const save = (key, value) => value !== undefined && value !== null && pm.collectionVariables.set(key, String(value));",
+                  "  save(\"medicineRevision\", body.data?.revision);",
+                  "  save(\"quoteVersion\", body.data?.quote?.version);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Accept or decline quotation",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/medicines/requests/{{medicineRequestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicines",
+                "requests",
+                "{{medicineRequestId}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** `revision` and `version` come from Order details.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"decision\",\n  \"version\": {{quoteVersion}},\n  \"accept\": true,\n  \"channel\": \"in_app\",\n  \"remarks\": \"\",\n  \"revision\": {{medicineRevision}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "409 STALE_ORDER",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/medicines/requests/{{medicineRequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "medicines",
+                    "requests",
+                    "{{medicineRequestId}}"
+                  ]
+                },
+                "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** `revision` and `version` come from Order details.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"decision\",\n  \"version\": {{quoteVersion}},\n  \"accept\": true,\n  \"channel\": \"in_app\",\n  \"remarks\": \"\",\n  \"revision\": {{medicineRevision}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "code": 409,
+              "status": "STALE_ORDER",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"code\": \"STALE_ORDER\",\n  \"message\": \"This request has changed. Refresh it before trying again.\",\n  \"userMessage\": \"This request has changed. Refresh it before trying again.\",\n  \"error\": {\n    \"statusCode\": 409\n  },\n  \"requestId\": \"8e9c78a9-bc5d-4313-bbe9-785a9ee12b1b\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel order",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/medicines/requests/{{medicineRequestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicines",
+                "requests",
+                "{{medicineRequestId}}"
+              ]
+            },
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Reasons: No longer required, Price too high, Unavailable, Placed by mistake, Delivery delay, Prescription issue, Other. `remarks` is required for Other.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"cancel\",\n  \"reason\": \"Placed by mistake\",\n  \"remarks\": \"\",\n  \"revision\": {{medicineRevision}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "sessionId",
+      "value": ""
+    },
+    {
+      "key": "deviceId",
+      "value": ""
+    },
+    {
+      "key": "notificationCursor",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "blogSlug",
+      "value": ""
+    },
+    {
+      "key": "pageSlug",
+      "value": ""
+    },
+    {
+      "key": "locationId",
+      "value": ""
+    },
+    {
+      "key": "latitude",
+      "value": ""
+    },
+    {
+      "key": "longitude",
+      "value": ""
+    },
+    {
+      "key": "checkIn",
+      "value": ""
+    },
+    {
+      "key": "checkOut",
+      "value": ""
+    },
+    {
+      "key": "searchId",
+      "value": ""
+    },
+    {
+      "key": "hotelId",
+      "value": ""
+    },
+    {
+      "key": "recommendationId",
+      "value": ""
+    },
+    {
+      "key": "itineraryId",
+      "value": ""
+    },
+    {
+      "key": "couponCode",
+      "value": ""
+    },
+    {
+      "key": "hotelBookingRef",
+      "value": ""
+    },
+    {
+      "key": "hotelTransactionId",
+      "value": ""
+    },
+    {
+      "key": "razorpayOrderId",
+      "value": ""
+    },
+    {
+      "key": "razorpayPaymentId",
+      "value": ""
+    },
+    {
+      "key": "razorpaySignature",
+      "value": ""
+    },
+    {
+      "key": "cityId",
+      "value": ""
+    },
+    {
+      "key": "journeyDate",
+      "value": ""
+    },
+    {
+      "key": "tui",
+      "value": ""
+    },
+    {
+      "key": "busServiceId",
+      "value": ""
+    },
+    {
+      "key": "providerCode",
+      "value": ""
+    },
+    {
+      "key": "buid",
+      "value": ""
+    },
+    {
+      "key": "duid",
+      "value": ""
+    },
+    {
+      "key": "seatName",
+      "value": ""
+    },
+    {
+      "key": "busBookingId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "prescriptionRequestId",
+      "value": ""
+    },
+    {
+      "key": "medicineRequestId",
+      "value": ""
+    },
+    {
+      "key": "medicineRevision",
+      "value": ""
+    },
+    {
+      "key": "quoteVersion",
+      "value": ""
+    }
+  ]
+}

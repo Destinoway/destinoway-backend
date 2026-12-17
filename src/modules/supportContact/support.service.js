@@ -1,3 +1,4 @@
+import ApiError from "../../utils/response/ApiError.js";
 import Support from "./support.model.js";
 import { normalizeSupportPhones } from "./support.phones.js";
 
@@ -36,7 +37,7 @@ export const createSupportService = async (payload) => {
 
 export const updateSupportService = async (id, payload) => {
   const existing = await Support.findById(id);
-  if (!existing) throw new Error("Support not found");
+  if (!existing) throw new ApiError(404, "Support not found");
   payload = normalizeSupportPhones(payload, existing);
   const support = await Support.findByIdAndUpdate(
     id,
@@ -48,7 +49,7 @@ export const updateSupportService = async (id, payload) => {
   );
 
   if (!support) {
-    throw new Error("Support not found");
+    throw new ApiError(404, "Support not found");
   }
 
   return support;
@@ -65,7 +66,7 @@ export const getSingleSupportService = async (supportType) => {
   });
 
   if (!support) {
-    throw new Error("Support not found");
+    throw new ApiError(404, "Support not found");
   }
 
   return support;
@@ -76,7 +77,7 @@ export const deleteSupportService = async (id) => {
   const support = await Support.findByIdAndDelete(id);
 
   if (!support) {
-    throw new Error("Support not found");
+    throw new ApiError(404, "Support not found");
   }
 
   return true;

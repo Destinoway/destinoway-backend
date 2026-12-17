@@ -7,6 +7,6 @@ export const getHomeCouponsController = async (req, res) => {
     res.setHeader("X-Home-Coupons-Cache", result.cacheHit ? "HIT" : "MISS");
     return sendSuccess(res, "Coupons fetched successfully", result.data);
   } catch (error) {
-    return sendError(res, error.message || "Coupon request failed", error.statusCode || 400);
+    return sendError(res, error.message || "Coupon request failed", error.statusCode || 500);
   }
 };

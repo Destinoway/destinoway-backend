@@ -33,7 +33,7 @@ export const getCurrencies = async (req, res) => {
     return sendError(
       res,
       "Failed to fetch currencies",
-      500,
+      502,
       error?.response?.data || error.message,
     );
   }

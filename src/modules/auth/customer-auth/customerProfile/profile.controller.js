@@ -28,7 +28,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
 });
 
 export const verifyProfileEmail = asyncHandler(async (req, res) => {
-  const email = req.body.email?.toLowerCase().trim();
+  const email = String(req.body.email ?? "").toLowerCase().trim();
   const { otp } = req.body;
 
   if (!email || !otp) {
@@ -47,7 +47,7 @@ export const verifyProfileEmail = asyncHandler(async (req, res) => {
   const existing = await User.findOne({ email });
 
   if (existing && !existing._id.equals(user._id)) {
-    return sendError(res, "Email already used by another account", 400);
+    return sendError(res, "Email already used by another account", 409);
   }
 
   user.email = email;
@@ -89,7 +89,7 @@ export const verifyProfileMobile = asyncHandler(async (req, res) => {
   const existing = await User.findOne({ mobile });
 
   if (existing && !existing._id.equals(user._id)) {
-    return sendError(res, "Mobile already used by another account", 400);
+    return sendError(res, "Mobile already used by another account", 409);
   }
 
   user.mobile = mobile;

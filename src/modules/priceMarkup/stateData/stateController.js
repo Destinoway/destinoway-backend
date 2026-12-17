@@ -3,7 +3,7 @@ import { sendSuccess, sendError } from "../../../utils/response/ApiResponse.js";
 
 export const getStatesByCountry = async (req, res) => {
   try {
-    const search = req.query.search?.trim() || "";
+    const search = RegExp.escape(String(req.query.search || "").trim());
     const countryCode = req.params.code;
 
     const states = await State.find({

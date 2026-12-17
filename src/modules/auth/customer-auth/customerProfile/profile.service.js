@@ -42,7 +42,7 @@ export const serializeCustomerProfile = (user) => {
 export const getProfileService = async (userId) => {
   const user = await User.findById(userId);
 
-  if (!user) throw new Error("User not found");
+  if (!user) throw new ApiError(404, "User not found");
 
   return user;
 };
@@ -58,7 +58,7 @@ export const updateProfileService = async (userId, payload) => {
   delete payload.isEmailVerified;
 
   const existing = await User.findById(userId);
-  if (!existing) throw new Error("User not found");
+  if (!existing) throw new ApiError(404, "User not found");
 
   if (payload.email !== undefined) {
     // Login finds accounts by email, so an unproven email here would let this
@@ -93,7 +93,7 @@ export const updateProfileService = async (userId, payload) => {
     { new: true, runValidators: true }
   );
 
-  if (!user) throw new Error("User not found");
+  if (!user) throw new ApiError(404, "User not found");
 
   // profile completion logic
   user.profileCompleted = !!(user.name && (user.email || user.mobile));
