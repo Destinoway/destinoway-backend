@@ -4412,10 +4412,10 @@
                 "requests"
               ]
             },
-            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Needs `products`, a prescription `requestId`, or both. Make one `idempotencyKey` per order and reuse it when retrying, so an order is never created twice.",
+            "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Needs `products`, a prescription `requestId`, or both. The same order sent again within two minutes returns the first one. Optional: send your own `idempotencyKey` (16-100 characters) and `consent: true`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idempotencyKey\": \"{{$guid}}\",\n  \"consent\": true,\n  \"products\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"customerName\": \"Test Customer\",\n  \"email\": \"{{email}}\",\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"address\": {\n    \"flatHouse\": \"1\",\n    \"streetArea\": \"Test street\",\n    \"landmark\": \"\",\n    \"city\": \"Jaipur\",\n    \"state\": \"Rajasthan\",\n    \"pinCode\": \"302001\"\n  },\n  \"customerNote\": \"\"\n}",
+              "raw": "{\n  \"products\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"customerName\": \"Test Customer\",\n  \"email\": \"{{email}}\",\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"address\": {\n    \"flatHouse\": \"1\",\n    \"streetArea\": \"Test street\",\n    \"landmark\": \"\",\n    \"city\": \"Jaipur\",\n    \"state\": \"Rajasthan\",\n    \"pinCode\": \"302001\"\n  },\n  \"customerNote\": \"\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4459,10 +4459,10 @@
                     "requests"
                   ]
                 },
-                "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Needs `products`, a prescription `requestId`, or both. Make one `idempotencyKey` per order and reuse it when retrying, so an order is never created twice.",
+                "description": "Needs sign-in (Bearer access token).\n\n**Changes real data.** Needs `products`, a prescription `requestId`, or both. The same order sent again within two minutes returns the first one. Optional: send your own `idempotencyKey` (16-100 characters) and `consent: true`.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"idempotencyKey\": \"{{$guid}}\",\n  \"consent\": true,\n  \"products\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"customerName\": \"Test Customer\",\n  \"email\": \"{{email}}\",\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"address\": {\n    \"flatHouse\": \"1\",\n    \"streetArea\": \"Test street\",\n    \"landmark\": \"\",\n    \"city\": \"Jaipur\",\n    \"state\": \"Rajasthan\",\n    \"pinCode\": \"302001\"\n  },\n  \"customerNote\": \"\"\n}",
+                  "raw": "{\n  \"products\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"customerName\": \"Test Customer\",\n  \"email\": \"{{email}}\",\n  \"mobile\": \"{{mobile}}\",\n  \"mobileCountryCode\": \"+91\",\n  \"address\": {\n    \"flatHouse\": \"1\",\n    \"streetArea\": \"Test street\",\n    \"landmark\": \"\",\n    \"city\": \"Jaipur\",\n    \"state\": \"Rajasthan\",\n    \"pinCode\": \"302001\"\n  },\n  \"customerNote\": \"\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

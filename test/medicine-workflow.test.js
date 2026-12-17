@@ -128,6 +128,31 @@ test("same idempotency key returns same reference, different payload rejected, s
  assert.equal(stored.products[0].productSnapshot.finalPrice,88);
  await assert.rejects(createMedicineRequestService({...body,mobile:"9999999999"},customer),{statusCode:409});
 });
+test("an order without key or consent is accepted once, and can be repeated after cancellation",async t=>{
+ t.mock.method(Notification,"create",async()=>{throw new Error("offline")});
+ t.mock.method(console,"warn",()=>{});
+ const {idempotencyKey,consent,...plain}=payload;
+ const productId=id().toString();
+ const {value:body,error}=schema.validate({...plain,products:[{productId,quantity:1}]});
+ assert.equal(error,undefined);
+ const orders=[];
+ const matches=(o,f)=>f.idempotencyKey?o.idempotencyKey===f.idempotencyKey:o.payloadHash===f.payloadHash;
+ t.mock.method(Order,"findOne",async f=>orders.findLast(o=>matches(o,f))??null);
+ t.mock.method(Order,"create",async values=>{
+  if(orders.some(o=>o.idempotencyKey===values.idempotencyKey))throw Object.assign(new Error("duplicate"),{code:11000,keyPattern:{idempotencyKey:1}});
+  const order=new Order(values);orders.push(order);await order.validate();return order;
+ });
+ t.mock.method(Product,"find",()=>({select:async()=>[{_id:productId,name:"Test",packSize:"1 pack",mrp:100,discountPercent:0}]}));
+ const [first,together]=await Promise.all([createMedicineRequestService(body,customer),createMedicineRequestService(body,customer)]);
+ assert.deepEqual(together,first);
+ assert.deepEqual(await createMedicineRequestService(body,customer),first);
+ assert.equal(orders.length,1);
+ assert.equal(orders[0].consentAt,undefined);
+ orders[0].status="cancelled";
+ assert.notEqual((await createMedicineRequestService(body,customer)).requestId,first.requestId);
+ await createMedicineRequestService({...body,products:[{productId,quantity:2}]},customer);
+ assert.equal(orders.length,3);
+});
 test("notification provider failure can be retried without disclosure",async t=>{
  const o=make();o.alerts.push(alertFor("submitted"));
  const a=o.alerts[0];
