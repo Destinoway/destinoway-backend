@@ -105,7 +105,9 @@ const medicineRequestProductSchema = new mongoose.Schema(
     productSnapshot: {
       name: { type: String, required: true },
       packSize: { type: String, default: "" },
-      indicativePrice: { type: Number, default: null },
+      mrp: { type: Number, default: null },
+      discountPercent: { type: Number, default: null },
+      finalPrice: { type: Number, default: null },
       imageUrl: { type: String, default: "" },
     },
   },

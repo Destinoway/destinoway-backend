@@ -6,6 +6,7 @@ import ApiError from "../../../utils/response/ApiError.js";
 import { queryBuilder } from "../../../utils/queryBuilder.js";
 import { s3 } from "../../../config/s3.config.js";
 import MedicineProduct from "../productAdd/medicineProduct.model.js";
+import { calculateFinalPrice } from "../productAdd/medicineProduct.rules.js";
 import PrescriptionUpload from "../prescriptionUpload/prescriptionUpload.model.js";
 import { sendMedicineRequestEmail } from "./medicineRequest.email.js";
 import MedicineRequest, {
@@ -45,7 +46,7 @@ export const createMedicineRequestService = async (payload, customer) => {
     ? await MedicineProduct.find({
         _id: { $in: productIds },
         activeStatus: true,
-      }).select("name packSize indicativePrice imageUrl")
+      }).select("name packSize mrp discountPercent imageUrl")
     : [];
   const productsById = new Map(
     activeProducts.map((product) => [product._id.toString(), product]),
@@ -63,7 +64,9 @@ export const createMedicineRequestService = async (payload, customer) => {
       productSnapshot: {
         name: product.name,
         packSize: product.packSize,
-        indicativePrice: product.indicativePrice,
+        mrp: product.mrp,
+        discountPercent: product.discountPercent,
+        finalPrice: calculateFinalPrice(product.mrp, product.discountPercent),
         imageUrl: product.imageUrl || "",
       },
     };

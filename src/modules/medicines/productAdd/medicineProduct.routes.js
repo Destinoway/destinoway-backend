@@ -4,13 +4,19 @@ import { checkPermission } from "../../../middleware/checkPermission.js";
 import { validate } from "../../../middleware/validate.middleware.js";
 import {
   createMedicineProduct,
+  deleteMedicineProduct,
   getAdminMedicineProductById,
   getAdminMedicineProducts,
   getPublicMedicineProductById,
   getPublicMedicineProducts,
   updateMedicineProduct,
+  updateMedicineProductStatus,
 } from "./medicineProduct.controller.js";
-import { createMedicineProductValidation } from "./medicineProduct.validation.js";
+import {
+  createMedicineProductValidation,
+  updateMedicineProductValidation,
+  updateMedicineProductStatusValidation,
+} from "./medicineProduct.validation.js";
 
 const router = express.Router();
 
@@ -20,33 +26,41 @@ router.get("/medicines/products/:id", getPublicMedicineProductById);
 router.post(
   "/admin/medicines/products",
   protect,
-  checkPermission("medicines", "write"),
+  checkPermission("medicineProducts", "write"),
   validate(createMedicineProductValidation),
   createMedicineProduct,
 );
 router.get(
   "/admin/medicines/products",
   protect,
-  checkPermission("medicines", "read"),
+  checkPermission("medicineProducts", "read"),
   getAdminMedicineProducts,
 );
 router.get(
   "/admin/medicines/products/:id",
   protect,
-  checkPermission("medicines", "read"),
+  checkPermission("medicineProducts", "read"),
   getAdminMedicineProductById,
 );
 router.patch(
   "/admin/medicines/products/:id",
   protect,
-  checkPermission("medicines", "update"),
-  validate(
-    createMedicineProductValidation.fork(
-      ["name", "packSize"],
-      (field) => field.optional(),
-    ),
-  ),
+  checkPermission("medicineProducts", "update"),
+  validate(updateMedicineProductValidation),
   updateMedicineProduct,
+);
+router.patch(
+  "/admin/medicines/products/:id/status",
+  protect,
+  checkPermission("medicineProducts", "update"),
+  validate(updateMedicineProductStatusValidation),
+  updateMedicineProductStatus,
+);
+router.delete(
+  "/admin/medicines/products/:id",
+  protect,
+  checkPermission("medicineProducts", "delete"),
+  deleteMedicineProduct,
 );
 
 export default router;

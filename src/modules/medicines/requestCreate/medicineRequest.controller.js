@@ -7,6 +7,15 @@ import {
   updateMedicineRequestStatusService,
 } from "./medicineRequest.service.js";
 
+// Keep pre-existing order snapshots intact in storage, but omit retired fields.
+function requestResponse(request) {
+  const data = request.toObject ? request.toObject() : request;
+  for (const { productSnapshot } of data.products ?? []) {
+    if (productSnapshot) delete productSnapshot.indicativePrice;
+  }
+  return data;
+}
+
 export const createMedicineRequest = asyncHandler(async (req, res) => {
   await createMedicineRequestService(req.body, req.user);
   res.status(201).json({
@@ -17,7 +26,9 @@ export const createMedicineRequest = asyncHandler(async (req, res) => {
 
 export const getAdminMedicineRequests = asyncHandler(async (req, res) => {
   const result = await getMedicineRequestsService(req.query);
-  const requests = result.data.map(({ customerId, requestSource, ...request }) => request);
+  const requests = result.data.map(({ customerId, requestSource, ...request }) =>
+    requestResponse(request),
+  );
   sendSuccess(
     res,
     "Medicine requests fetched successfully",
@@ -28,7 +39,11 @@ export const getAdminMedicineRequests = asyncHandler(async (req, res) => {
 
 export const getAdminMedicineRequest = asyncHandler(async (req, res) => {
   const request = await getMedicineRequestByIdService(req.params.requestId);
-  sendSuccess(res, "Medicine request fetched successfully", request);
+  sendSuccess(
+    res,
+    "Medicine request fetched successfully",
+    requestResponse(request),
+  );
 });
 
 export const updateAdminMedicineRequestStatus = asyncHandler(async (req, res) => {
@@ -37,5 +52,9 @@ export const updateAdminMedicineRequestStatus = asyncHandler(async (req, res) =>
     req.body,
     req.user,
   );
-  sendSuccess(res, "Medicine request status updated successfully", request);
+  sendSuccess(
+    res,
+    "Medicine request status updated successfully",
+    requestResponse(request),
+  );
 });

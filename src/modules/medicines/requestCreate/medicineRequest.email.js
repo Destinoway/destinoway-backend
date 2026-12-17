@@ -45,7 +45,7 @@ const createProductsHtml = (products = []) => {
         <td style="padding:10px;border:1px solid #dce5df">${escapeHtml(productSnapshot.name)}</td>
         <td style="padding:10px;border:1px solid #dce5df">${escapeHtml(productSnapshot.packSize)}</td>
         <td style="padding:10px;border:1px solid #dce5df;text-align:center">${escapeHtml(quantity)}</td>
-        <td style="padding:10px;border:1px solid #dce5df">${formatPrice(productSnapshot.indicativePrice)}</td>
+        <td style="padding:10px;border:1px solid #dce5df">${formatPrice(productSnapshot.finalPrice)}</td>
         <td style="padding:10px;border:1px solid #dce5df">${image}</td>
       </tr>`;
     })
@@ -56,7 +56,7 @@ const createProductsHtml = (products = []) => {
       <th style="padding:10px;border:1px solid #dce5df;text-align:left">Product</th>
       <th style="padding:10px;border:1px solid #dce5df;text-align:left">Pack size</th>
       <th style="padding:10px;border:1px solid #dce5df">Quantity</th>
-      <th style="padding:10px;border:1px solid #dce5df;text-align:left">Indicative price</th>
+      <th style="padding:10px;border:1px solid #dce5df;text-align:left">Final price per pack</th>
       <th style="padding:10px;border:1px solid #dce5df;text-align:left">Image</th>
     </tr></thead>
     <tbody>${rows}</tbody>

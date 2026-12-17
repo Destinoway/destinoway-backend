@@ -2,6 +2,7 @@ import { asyncHandler } from "../../../middleware/asyncHandler.js";
 import { sendSuccess } from "../../../utils/response/ApiResponse.js";
 import {
   createMedicineProductService,
+  deleteMedicineProductService,
   getMedicineProductByIdService,
   getMedicineProductsService,
   updateMedicineProductService,
@@ -49,4 +50,18 @@ export const updateMedicineProduct = asyncHandler(async (req, res) => {
     req.user.id,
   );
   sendSuccess(res, "Medicine product updated successfully", product);
+});
+
+export const updateMedicineProductStatus = asyncHandler(async (req, res) => {
+  const product = await updateMedicineProductService(
+    req.params.id,
+    { activeStatus: req.body.activeStatus },
+    req.user.id,
+  );
+  sendSuccess(res, "Medicine product status updated successfully", product);
+});
+
+export const deleteMedicineProduct = asyncHandler(async (req, res) => {
+  const product = await deleteMedicineProductService(req.params.id);
+  sendSuccess(res, "Medicine product deleted successfully", product);
 });

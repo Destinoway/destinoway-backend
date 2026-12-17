@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { isValidPackSize, stockOptions } from "./medicineProduct.rules.js";
 
 const medicineProductSchema = new mongoose.Schema(
   {
@@ -23,6 +24,8 @@ const medicineProductSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 200,
+      validate: { validator: isValidPackSize, message: "Invalid pack size" },
     },
     imageUrl: {
       type: String,
@@ -32,12 +35,7 @@ const medicineProductSchema = new mongoose.Schema(
     mrp: {
       type: Number,
       min: 0,
-      default: null,
-    },
-    indicativePrice: {
-      type: Number,
-      min: 0,
-      default: null,
+      required: true,
     },
     discountPercent: {
       type: Number,
@@ -47,17 +45,12 @@ const medicineProductSchema = new mongoose.Schema(
     },
     availability: {
       type: String,
-      enum: ["in_stock", "limited", "out_of_stock"],
+      enum: stockOptions,
       default: "in_stock",
     },
     activeStatus: {
       type: Boolean,
       default: true,
-    },
-    status: {
-      type: String,
-      enum: ["pending", "cancel", "delevird"],
-      default: "pending",
     },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -69,6 +62,6 @@ const medicineProductSchema = new mongoose.Schema(
 );
 
 medicineProductSchema.index({ name: 1 });
-medicineProductSchema.index({ status: 1, activeStatus: 1 });
+medicineProductSchema.index({ activeStatus: 1, availability: 1, createdAt: -1 });
 
 export default mongoose.model("MedicineProduct", medicineProductSchema);

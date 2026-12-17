@@ -35,7 +35,7 @@ export const PERMISSIONS = {
   calendar: ["read"],
 
   Revenue: ["read"],
-  medicineProducts: ["read", "write", "update"],
+  medicineProducts: ["read", "write", "update", "delete"],
 
 medicineRequests: ["read", "update"],
  

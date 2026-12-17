@@ -576,8 +576,8 @@
 
       const productLabel = (product) => {
         const price =
-          typeof product.indicativePrice === "number"
-            ? ` - ₹${product.indicativePrice.toFixed(2)} indicative`
+          typeof product.finalPrice === "number"
+            ? ` - ₹${product.finalPrice.toFixed(2)} per pack`
             : "";
         return `${product.name} (${product.packSize})${price}`;
       };
@@ -648,8 +648,8 @@
           const price = document.createElement("div");
           price.className = "product-price";
           price.textContent =
-            typeof product.indicativePrice === "number"
-              ? `₹${product.indicativePrice.toFixed(2)} indicative price`
+            typeof product.finalPrice === "number"
+              ? `₹${product.finalPrice.toFixed(2)} per pack`
               : "Price confirmed after review";
           content.appendChild(price);
 
