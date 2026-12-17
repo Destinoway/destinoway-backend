@@ -1,9 +1,9 @@
 import Joi from "joi";
 
 export const createMedicineRequestValidation = Joi.object({
-  consent:Joi.valid(true).required().messages({"any.only":"Please confirm permission to share this request with the pharmacy."}),
+  consent:Joi.valid(true).messages({"any.only":"Please confirm permission to share this request with the pharmacy."}),
   alternatePhone:Joi.string().trim().pattern(/^\+?[0-9][0-9 ()-]{6,19}$/).allow(""),
-  idempotencyKey:Joi.string().min(16).max(100).pattern(/^[a-zA-Z0-9_-]+$/).required(),
+  idempotencyKey:Joi.string().min(16).max(100).pattern(/^[a-zA-Z0-9_-]+$/),
   requestId: Joi.string().trim().max(100).allow("", null),
   products: Joi.array()
     .items(

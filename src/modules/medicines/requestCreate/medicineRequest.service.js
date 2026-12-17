@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 import ApiError from "../../../utils/response/ApiError.js";
 import { fail } from "../errors.js";
 import { audit } from "./audit.js";
-import { allowed,applyAction } from "./workflow.js";
+import { allowed,applyAction,isClosed } from "./workflow.js";
 import { s3 } from "../../../config/s3.config.js";
 import MedicineProduct from "../productAdd/medicineProduct.model.js";
 import { calculateFinalPrice } from "../productAdd/medicineProduct.rules.js";
@@ -103,7 +103,7 @@ const createNew = async (payload, customer,hash) => {
     customerId: customer._id,
     requestSource,products,
     alerts:[alertFor("submitted")],idempotencyKey:payload.idempotencyKey,payloadHash:hash,
-    alternatePhone:payload.alternatePhone,consentAt:new Date(),
+    alternatePhone:payload.alternatePhone,consentAt:payload.consent?new Date():undefined,
     prescriptionUploadRequestId: payload.requestId || null,
     prescriptionUploadIds: prescriptionUploads.map((upload) => upload._id),
     customerName: payload.customerName,
@@ -133,9 +133,21 @@ function replay(order,hash){
  if(order.payloadHash!==hash)fail(409,"DUPLICATE_KEY","This submission was already used. Check My Orders before making a new request.");
  return receipt(order);
 }
+const REPEAT_WINDOW_MS=2*60*1000;
+const sha256=value=>createHash("sha256").update(value).digest("hex");
 export async function createMedicineRequestService(payload,customer){
+ const hash=sha256(JSON.stringify(payload));
+ if(!payload.idempotencyKey){
+  // Without a key from the app, the same order sent again within two minutes is
+  // treated as a repeated tap. A cancelled order may be placed again at once.
+  const now=Date.now();
+  const recent=await MedicineRequest.findOne({customerId:customer._id,payloadHash:hash,createdAt:{$gte:new Date(now-REPEAT_WINDOW_MS)}},null,{sort:{createdAt:-1}});
+  if(recent&&!isClosed(recent.status))return receipt(recent);
+  // Taps that arrive together get the same key, so the unique index allows only one.
+  const period=Math.floor(now/REPEAT_WINDOW_MS);
+  payload={...payload,idempotencyKey:"auto-"+sha256([hash,period,recent?.id].join())};
+ }
  const key={customerId:customer._id,idempotencyKey:payload.idempotencyKey};
- const hash=createHash("sha256").update(JSON.stringify(payload)).digest("hex");
  const previous=await MedicineRequest.findOne(key);
  if(previous)return replay(previous,hash);
  try{return await createNew(payload,customer,hash);}
