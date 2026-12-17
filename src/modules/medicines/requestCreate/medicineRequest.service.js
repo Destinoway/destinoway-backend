@@ -10,6 +10,7 @@ import { s3 } from "../../../config/s3.config.js";
 import MedicineProduct from "../productAdd/medicineProduct.model.js";
 import { calculateFinalPrice } from "../productAdd/medicineProduct.rules.js";
 import PrescriptionUpload from "../prescriptionUpload/prescriptionUpload.model.js";
+import { notifyMedicineCustomer } from "./customerNotification.js";
 import { alertFor } from "./medicineRequest.email.js";
 import MedicineRequest from "./medicineRequest.model.js";
 
@@ -121,6 +122,7 @@ const createNew = async (payload, customer,hash) => {
     ],
   });
 
+  void notifyMedicineCustomer(medicineRequest);
   return receipt(medicineRequest);
 };
 
@@ -199,5 +201,7 @@ export async function transition(req){
  }
  if(previous!==order.status)order.alerts.push(alertFor(order.status));
  await order.save();
+ // Customers are not notified about their own action.
+ if(previous!==order.status&&actor.type!=="customer")void notifyMedicineCustomer(order);
  return view(order,req.user);
 }

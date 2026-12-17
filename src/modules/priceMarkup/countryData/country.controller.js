@@ -9,7 +9,7 @@ export const seedCountryController = async (req, res) => {
 
 export const getCountries = async (req, res) => {
   try {
-    const search = req.query.search || "";
+    const search = RegExp.escape(String(req.query.search || "").trim());
 
    const countries = await Country.find({
   $or: [

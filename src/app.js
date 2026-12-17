@@ -4,7 +4,12 @@ import express from "express";
 import { apiTimingMiddleware } from "./utils/apiTiming.js";
 //import "./cron/hotelCache.cron.js";
 import { currencyMiddleware } from "./middleware/currency.middleware.js";
-import { errorHandler } from "@destinoway/shared";
+import {
+  apiErrorHandler,
+  apiErrorResponses,
+  apiNotFound,
+  defaultRequestBody,
+} from "./middleware/apiErrors.js";
 import addBalanceRoute from "./modules/addPayment/addPaymentRoutes.js";
 import authRoutes from "./modules/auth/admin-auth/auth.routes.js";
 import internalAuthRoutes from "./modules/internalAuth/internalAuth.routes.js";
@@ -56,6 +61,7 @@ import medicinesRoutes from "./modules/medicines/routes.js";
 const app = express();
 app.set("trust proxy", 1);
 app.use(apiTimingMiddleware);
+app.use(apiErrorResponses);
 app.use(
   cors({
     origin: [
@@ -91,6 +97,7 @@ app.use(
     },
   })
 );
+app.use(defaultRequestBody);
 app.use(express.static("public"));
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/internal/auth", internalAuthRoutes);
@@ -146,5 +153,6 @@ app.use("/api/v1/admin/notifications", adminNotificationRoutes);
 app.use("/api/v1", testRoutes);
 app.use("/api/v1", medicinesRoutes);
 //app.use("/api/v1", hotelDetails);
-app.use(errorHandler);
+app.use(apiNotFound);
+app.use(apiErrorHandler);
 export default app;

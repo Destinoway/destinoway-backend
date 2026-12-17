@@ -58,7 +58,7 @@ export const getSingleSupport = async (req, res) => {
       result
     );
   } catch (error) {
-    return sendError(res, error.message, error.statusCode || 404);
+    return sendError(res, error.message, error.statusCode || 500);
   }
 };
 
@@ -80,7 +80,7 @@ export const updateSupport = async (req, res) => {
       result
     );
   } catch (error) {
-    return sendError(res, error.message, error.statusCode || 404);
+    return sendError(res, error.message, error.statusCode || 500);
   }
 };
 
@@ -94,7 +94,7 @@ export const deleteSupport = async (req, res) => {
       "Support deleted successfully"
     );
   } catch (error) {
-    return sendError(res, error.message, 404);
+    return sendError(res, error.message, error.statusCode || 500);
   }
 };
 

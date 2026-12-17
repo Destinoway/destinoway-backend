@@ -13,6 +13,7 @@ import {checkPermission} from "../src/middleware/checkPermission.js";
 import {createMedicineRequestValidation as schema} from "../src/modules/medicines/requestCreate/medicineRequest.validation.js";
 import {uploadPrescriptionsService} from "../src/modules/medicines/prescriptionUpload/prescriptionUpload.service.js";
 import {deliverAlert,alertFor} from "../src/modules/medicines/requestCreate/medicineRequest.email.js";
+import {Notification} from "../src/modules/notification/notification.model.js";
 import Product from "../src/modules/medicines/productAdd/medicineProduct.model.js";
 
 const id=()=>new mongoose.Types.ObjectId();
@@ -110,6 +111,8 @@ test("customer reads are scoped and logged; staff access follows role permission
  assert.equal(await check("update"),200);
 });
 test("same idempotency key returns same reference, different payload rejected, stock checked",async t=>{
+ t.mock.method(Notification,"create",async()=>{throw new Error("offline")});
+ t.mock.method(console,"warn",()=>{});
  let stored=null;
  t.mock.method(Order,"findOne",async()=>stored);
  t.mock.method(Order,"create",async values=>{stored=new Order(values);await stored.validate();return stored;});

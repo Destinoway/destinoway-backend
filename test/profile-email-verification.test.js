@@ -107,7 +107,7 @@ test("a wrong OTP or an email of another account changes nothing", async (t) => 
   });
   const res = await verify(user, { email: "taken@example.com", otp: String(otp) });
 
-  assert.equal(res.statusCode, 400);
+  assert.equal(res.statusCode, 409);
   assert.equal(user.email, "old@example.com");
   assert.equal(user.saves, 0);
 });

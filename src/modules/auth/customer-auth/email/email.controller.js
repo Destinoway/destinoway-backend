@@ -8,10 +8,13 @@ import { sendEmailOtpService, verifyEmailOtpService } from "./email.service.js";
 import { createUserSession } from "../../session.service.js";
 
 export const sendEmailOtp = asyncHandler(async (req, res) => {
-  const email = req.body.email?.toLowerCase().trim();
+  const email = String(req.body.email ?? "").toLowerCase().trim();
 
   if (!email) {
     return sendError(res, "Email is required", 400);
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return sendError(res, "Please enter a valid email address", 400);
   }
 
   await sendEmailOtpService(email);
@@ -20,7 +23,7 @@ export const sendEmailOtp = asyncHandler(async (req, res) => {
 });
 
 export const verifyEmailOtp = asyncHandler(async (req, res) => {
-  const email = req.body.email?.toLowerCase().trim();
+  const email = String(req.body.email ?? "").toLowerCase().trim();
   const { otp } = req.body;
 
   if (!email || !otp) {

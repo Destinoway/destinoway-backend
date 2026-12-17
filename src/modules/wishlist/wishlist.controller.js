@@ -1,4 +1,5 @@
 import { asyncHandler } from "../../middleware/asyncHandler.js";
+import ApiError from "../../utils/response/ApiError.js";
 import { sendSuccess } from "../../utils/response/ApiResponse.js";
 
 import {
@@ -22,7 +23,7 @@ export const getWishlistCity = asyncHandler(async (req, res) => {
   const { cityId } = req.params;
 
   if (!cityId) {
-    throw new Error("City id is required");
+    throw new ApiError(400, "City id is required");
   }
 
   const data = await getWishlistCityService(
@@ -38,7 +39,7 @@ export const getWishlistCity = asyncHandler(async (req, res) => {
 export const checkWishlist = asyncHandler(async (req, res) => {
   const { hotelId } = req.params;
   if (!hotelId) {
-    throw new Error("Hotel id is required");
+    throw new ApiError(400, "Hotel id is required");
   }
   const data = await checkWishlistService(req.user._id, hotelId);
   sendSuccess(res, "Wishlist status", data);
