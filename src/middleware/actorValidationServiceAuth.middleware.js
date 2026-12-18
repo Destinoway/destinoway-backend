@@ -10,8 +10,28 @@ export const requireActorValidationService = (req, res, next) => {
   let result;
 
   if (requestedActor === "customer") {
-    service = "trusted-internal-service";
-    result = checkInternalServiceCredential(req.get("x-internal-service-token"));
+    const internalResult = checkInternalServiceCredential(
+      req.get("x-internal-service-token"),
+    );
+    const cabResult = checkCabServiceCredential(
+      req.get("x-cab-service-token"),
+    );
+    if (internalResult === "valid") {
+      service = "trusted-internal-service";
+      result = "valid";
+    } else if (cabResult === "valid") {
+      service = "cab-backend";
+      result = "valid";
+    } else if (
+      internalResult === "not_configured" &&
+      cabResult === "not_configured"
+    ) {
+      service = "trusted-internal-service";
+      result = "not_configured";
+    } else {
+      service = "trusted-internal-service";
+      result = "unauthorized";
+    }
   } else if (requestedActor === "captain") {
     service = "cab-backend";
     result = checkCabServiceCredential(req.get("x-cab-service-token"));

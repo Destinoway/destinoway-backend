@@ -2,7 +2,7 @@
 
 Date: 2026-12-03
 Scope: Main Backend (`destinoway-backend`)
-Audit mode: read-only
+Audit mode: architecture reference; actor-validation contract updated 2026-12-18
 
 ## Executive Summary
 
@@ -262,7 +262,7 @@ Relevant files:
 |---|---|---|---|
 | `POST /api/v1/internal/auth/validate-token` | V1 internal auth | `x-internal-service-token` | Customer access-token validation |
 | `POST /api/v1/internal/auth/customer-profile` | V1 internal auth | `x-internal-service-token` | Customer profile allowlist |
-| `POST /api/v2/internal/auth/validate-token` | V2 internal auth | customer: internal token; captain: Cab token | Actor-aware access-token validation |
+| `POST /api/v2/internal/auth/validate-token` | V2 internal auth | customer: internal or Cab token; captain: Cab token | Actor-aware access-token validation |
 | `POST /api/v1/internal/actors/captain/grant` | V1 internal actors | `x-cab-service-token` | Create/activate Captain assignment |
 | `POST /api/v1/internal/actors/captain/revoke` | V1 internal actors | `x-cab-service-token` | Revoke Captain assignment |
 
@@ -381,7 +381,7 @@ Validation:
 
 Authentication:
 
-- `customer` requires `x-internal-service-token`
+- `customer` accepts `x-internal-service-token` or the authenticated Cab service's `x-cab-service-token`
 - `captain` requires `x-cab-service-token`
 - unsupported actor returns 400
 - missing/malformed service configuration returns 503
@@ -396,11 +396,20 @@ Success:
     "globalUserId": "<global-user-id>",
     "requestedActor": "customer|captain",
     "assignmentStatus": "active",
-    "accountStatus": "active"
+    "accountStatus": "active",
+    "mobileVerified": true,
+    "mobileCountryCode": "+91",
+    "mobile": "9876543210"
   },
   "permittedActors": ["customer", "captain"]
 }
 ```
+
+`mobileVerified` is always present. Verified mobile fields are returned only
+for verified `customer` actor validation; the phone fields are `null` for
+Captain actor validation and for unverified accounts.
+The Captain-registration OTP route ensures an active customer assignment before
+issuing the session, but does not grant a Captain assignment.
 
 Error shape:
 

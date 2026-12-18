@@ -49,12 +49,15 @@ export const createVerifyCaptainRegistrationOTPHandler = (
       req.ip,
     );
 
-    const { user, created } = await resolveCaptainUser(
+    const { user, created, customerAssignmentActive } = await resolveCaptainUser(
       mobile,
       mobileCountryCode,
     );
     if (!user.isActive) {
       return sendError(res, "Account is deactivated", 403);
+    }
+    if (customerAssignmentActive === false) {
+      return sendError(res, "Customer actor access denied", 403);
     }
 
     const { accessToken, refreshToken, sessionId } = await createSession(

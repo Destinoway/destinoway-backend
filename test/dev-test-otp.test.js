@@ -405,6 +405,55 @@ test("Captain registration fixed OTP issues the mobile-bound proof and a captain
   assert.deepEqual(logCalls, []);
 });
 
+test("Captain registration OTP does not issue a session for a revoked Customer assignment", async (t) => {
+  setDevTestOtpEnvironment(t);
+  const handler = createVerifyCaptainRegistrationOTPHandler(
+    async () => ({
+      mobileVerificationProof: "verified-proof",
+      expiresInSeconds: 3600,
+    }),
+    async () => ({
+      user: {
+        _id: "64b7f0f0f0f0f0f0f0f0f0f0",
+        isActive: true,
+      },
+      created: false,
+      customerAssignmentActive: false,
+    }),
+    async () => assert.fail("A session must not be issued for a revoked assignment"),
+  );
+  const result = await new Promise((resolve, reject) => {
+    const res = {
+      statusCode: null,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(body) {
+        resolve({ status: this.statusCode, body });
+        return body;
+      },
+    };
+
+    handler(
+      {
+        ip: "203.0.113.10",
+        headers: {},
+        body: {
+          mobile: "9876543210",
+          mobileCountryCode: "+91",
+          otp: "998371",
+        },
+      },
+      res,
+      reject,
+    );
+  });
+
+  assert.equal(result.status, 403);
+  assert.equal(result.body.success, false);
+});
+
 test("per-mobile verification request limit uses a normalized mobile", async (t) => {
   setDevTestOtpEnvironment(t, { DEV_TEST_OTP_ENABLED: "false" });
   const protection = createProtection({

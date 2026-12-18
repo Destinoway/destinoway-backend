@@ -63,5 +63,7 @@ export const updateMedicineProductStatus = asyncHandler(async (req, res) => {
 
 export const deleteMedicineProduct = asyncHandler(async (req, res) => {
   const product = await deleteMedicineProductService(req.params.id);
-  sendSuccess(res, "Medicine product deleted successfully", product);
+  sendSuccess(res, "Medicine product deleted successfully", {
+    id: product._id,
+  });
 });

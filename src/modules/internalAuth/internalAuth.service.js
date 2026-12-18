@@ -102,7 +102,11 @@ export const validateActorAccessToken = async (accessToken, requestedActor) => {
     throw new ActorValidationError(401, "INVALID_ACCESS_TOKEN", "Access token identity is invalid");
   }
 
-  const user = await User.findById(decoded.id).select("_id type isActive");
+  const userFields =
+    requestedActor === "customer"
+      ? "_id type isActive isMobileVerified mobile mobileCountryCode"
+      : "_id type isActive isMobileVerified";
+  const user = await User.findById(decoded.id).select(userFields);
   if (!user) {
     throw new ActorValidationError(404, "GLOBAL_USER_NOT_FOUND", "Global user was not found");
   }
@@ -121,6 +125,8 @@ export const validateActorAccessToken = async (accessToken, requestedActor) => {
     .filter((assignment) => assignment.status === "active")
     .map((assignment) => assignment.actorType)
     .sort((left, right) => ({ customer: 0, captain: 1 }[left] - { customer: 0, captain: 1 }[right]));
+  const exposeVerifiedMobile =
+    requestedActor === "customer" && user.isMobileVerified === true;
 
   if (!requestedAssignment || requestedAssignment.status !== "active") {
     const revoked = requestedAssignment?.status === "revoked";
@@ -137,6 +143,10 @@ export const validateActorAccessToken = async (accessToken, requestedActor) => {
       requestedActor,
       assignmentStatus: "active",
       accountStatus: "active",
+      mobileVerified: user.isMobileVerified === true,
+      mobileCountryCode:
+        exposeVerifiedMobile ? user.mobileCountryCode || null : null,
+      mobile: exposeVerifiedMobile ? user.mobile || null : null,
     },
     permittedActors,
   };

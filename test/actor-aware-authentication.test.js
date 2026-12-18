@@ -47,6 +47,9 @@ const user = (id, overrides = {}) => ({
   _id: id,
   type: "customer",
   isActive: true,
+  isMobileVerified: false,
+  mobile: null,
+  mobileCountryCode: "+91",
   ...overrides,
 });
 
@@ -246,19 +249,53 @@ test("v2 Captain validation returns active actor state and permitted actors from
       requestedActor: "captain",
       assignmentStatus: "active",
       accountStatus: "active",
+      mobileVerified: false,
+      mobileCountryCode: null,
+      mobile: null,
     },
     permittedActors: ["customer", "captain"],
   });
 });
 
-test("v2 Customer validation requires internal service auth and preserves Customer-only response semantics", async (t) => {
+test("v2 Captain validation does not expose the verified mobile number", async (t) => {
+  setEnv(t, {
+    ...JWT_ENV,
+    CAB_INTERNAL_SERVICE_TOKEN: CAB_TOKEN,
+  });
+  seedAuthorizationState(t, {
+    users: [
+      user(USER_ID, {
+        isMobileVerified: true,
+        mobileCountryCode: "+91",
+        mobile: "9876543210",
+      }),
+    ],
+    assignments: [captainAssignment(USER_ID)],
+  });
+
+  const result = await callActorValidation(bodyFor(USER_ID, "captain"), {
+    cabToken: CAB_TOKEN,
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.identity.mobileVerified, true);
+  assert.equal(result.body.identity.mobileCountryCode, null);
+  assert.equal(result.body.identity.mobile, null);
+});
+
+test("v2 Customer validation returns verified contact details to trusted services", async (t) => {
   setEnv(t, {
     ...JWT_ENV,
     CAB_INTERNAL_SERVICE_TOKEN: CAB_TOKEN,
     INTERNAL_SERVICE_TOKEN: INTERNAL_TOKEN,
   });
   seedAuthorizationState(t, {
-    users: [user(USER_ID)],
+    users: [
+      user(USER_ID, {
+        isMobileVerified: true,
+        mobileCountryCode: "+91",
+        mobile: "9876543210",
+      }),
+    ],
     assignments: [customerAssignment(USER_ID)],
   });
 
@@ -268,6 +305,35 @@ test("v2 Customer validation requires internal service auth and preserves Custom
   assert.equal(result.status, 200);
   assert.deepEqual(result.body.permittedActors, ["customer"]);
   assert.equal(result.body.identity.requestedActor, "customer");
+  assert.deepEqual(
+    {
+      mobileVerified: result.body.identity.mobileVerified,
+      mobileCountryCode: result.body.identity.mobileCountryCode,
+      mobile: result.body.identity.mobile,
+    },
+    {
+      mobileVerified: true,
+      mobileCountryCode: "+91",
+      mobile: "9876543210",
+    },
+  );
+});
+
+test("v2 Customer validation also accepts the authenticated Cab service", async (t) => {
+  setEnv(t, {
+    ...JWT_ENV,
+    CAB_INTERNAL_SERVICE_TOKEN: CAB_TOKEN,
+  });
+  seedAuthorizationState(t, {
+    users: [user(USER_ID, { isMobileVerified: true, mobile: "9876543210" })],
+    assignments: [customerAssignment(USER_ID)],
+  });
+
+  const result = await callActorValidation(bodyFor(USER_ID, "customer"), {
+    cabToken: CAB_TOKEN,
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.identity.mobileVerified, true);
 });
 
 test("v2 validation rejects missing/revoked actors and inactive or missing global users", async (t) => {
@@ -428,7 +494,7 @@ test("v2 actor validation rejects refresh/email tokens, malformed body, spoofed 
   assert.equal(unsupported.body.error.code, "UNSUPPORTED_ACTOR");
 });
 
-test("only the correct service credential authorizes each actor and body claims cannot override it", async (t) => {
+test("trusted service credentials authorize their permitted actors and body claims cannot override them", async (t) => {
   setEnv(t, {
     ...JWT_ENV,
     CAB_INTERNAL_SERVICE_TOKEN: CAB_TOKEN,
@@ -452,7 +518,13 @@ test("only the correct service credential authorizes each actor and body claims 
     bodyFor(USER_ID, "customer"),
     { cabToken: CAB_TOKEN },
   );
-  assert.equal(cabCredentialForCustomer.status, 401);
+  assert.equal(cabCredentialForCustomer.status, 200);
+
+  const internalCredentialForCustomer = await callActorValidation(
+    bodyFor(USER_ID, "customer"),
+    { internalToken: INTERNAL_TOKEN },
+  );
+  assert.equal(internalCredentialForCustomer.status, 200);
 
   const bodyOverride = await callActorValidation(
     {

@@ -5,6 +5,7 @@ import {
   parseMobileNumber,
 } from "../../../../utils/mobileNumber.js";
 import User from "../../../user/user.model.js";
+import { ensureCustomerAssignment } from "../../../user/userActorAssignment.service.js";
 import {
   checkTwilioVerification,
   startTwilioVerification,
@@ -111,8 +112,7 @@ export const issueCaptainRegistrationMobileProof = async (
 };
 
 // Resolve (or create) the global identity for an OTP-verified Captain mobile so a
-// session can be issued. No actor assignment is granted here: the customer actor
-// stays untouched and the captain actor is granted later by cab-backend.
+// customer session is valid. Captain actor access remains a separate later grant.
 export const findOrCreateCaptainUser = async (mobile, countryCode) => {
   const phone = parseMobileNumber(mobile, countryCode);
   const loadUser = () => User.findOne({ mobile: phone.mobile });
@@ -141,13 +141,22 @@ export const findOrCreateCaptainUser = async (mobile, countryCode) => {
 
   assertMobileCountryMatches(user, phone.mobileCountryCode);
 
+  if (!user.isActive) {
+    return { user, created, customerAssignmentActive: false };
+  }
+
   if (!user.isMobileVerified) {
     user.isMobileVerified = true;
     user.mobileCountryCode = phone.mobileCountryCode;
     await user.save();
   }
 
-  return { user, created };
+  const customerAssignment = await ensureCustomerAssignment(user._id);
+  return {
+    user,
+    created,
+    customerAssignmentActive: customerAssignment.status === "active",
+  };
 };
 
 export const verifyCaptainRegistrationMobile = async (

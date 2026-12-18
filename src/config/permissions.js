@@ -30,13 +30,15 @@ export const PERMISSIONS = {
   reports: ["read"],
 
   cmsPages: ["read", "write", "update", "delete"],
+
   theme: ["read", "write", "update", "delete"],
 
   calendar: ["read"],
 
   Revenue: ["read"],
+
   medicineProducts: ["read", "write", "update", "delete"],
 
-medicineRequests: ["read", "update"],
+  medicineRequests: ["read", "update"],
  
 };
